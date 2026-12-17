@@ -50,8 +50,10 @@ choose what happens to each capture:
 - **Send to the cloud** is shown but cannot be selected: no destination exists yet, and
   no capture leaves your computer.
 
-While capture is on, the app shows a notice on every screen with a button to pause it.
-Apps on the exclusion list are skipped.
+While capture is on, the app window shows a notice on every view with a button to pause
+it. No capture is taken while an app on the exclusion list is the active app. Each
+capture covers the whole main display, so an excluded app that is visible but not active
+does appear in a kept image.
 
 The optional OpenRouter evaluator sends a minimized evidence bundle only after you:
 

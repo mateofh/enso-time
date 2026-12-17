@@ -9,7 +9,7 @@ const es = {
   } satisfies Record<ScreenshotStorageMode, string>,
   retention: "Borrar capturas guardadas después de",
   days: (days: number) => (days === 1 ? "1 día" : `${days} días`),
-  localWarning: "La imagen se guarda tal cual, con todo lo que haya en pantalla. El texto se guarda redactado: correos, tarjetas, teléfonos y claves. Las apps excluidas no se capturan.",
+  localWarning: "La imagen se guarda tal cual, con todo lo que haya en la pantalla principal. El texto se guarda redactado: correos, tarjetas, teléfonos y claves. Si la app activa está excluida, no se captura nada; una app excluida que esté visible pero en segundo plano sí sale en la imagen.",
   cloudPending: "Destino en la nube pendiente: ninguna captura sale de este equipo.",
   sourceDetail: (mode: ScreenshotStorageMode, minutes: number) =>
     `Cada ${minutes} min · ${mode === "local" ? "se guardan imagen y texto en este equipo" : "la imagen nunca se guarda"}`,
@@ -43,7 +43,7 @@ const en: ScreenshotCopy = {
   },
   retention: "Delete kept captures after",
   days: (days) => (days === 1 ? "1 day" : `${days} days`),
-  localWarning: "The image is kept as is, with everything on screen. The text is kept redacted: emails, cards, phone numbers and keys. Excluded apps are never captured.",
+  localWarning: "The image is kept as is, with everything on the main display. The text is kept redacted: emails, cards, phone numbers and keys. Nothing is captured while an excluded app is active; an excluded app that is visible in the background does appear in the image.",
   cloudPending: "Cloud destination pending: no capture leaves this computer.",
   sourceDetail: (mode, minutes) =>
     `Every ${minutes} min · ${mode === "local" ? "image and text are kept on this computer" : "the image is never kept"}`,

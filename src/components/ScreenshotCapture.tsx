@@ -53,7 +53,6 @@ function ScreenshotLibrary({ locale, refreshKey }: { locale: Locale; refreshKey:
     try { setShots(await bridge.listScreenshots()); } catch (caught) { setError(errorText(caught)); }
   }
   useEffect(() => { void refresh(); }, [refreshKey]);
-  useEffect(() => () => { if (preview?.startsWith("blob:")) URL.revokeObjectURL(preview); }, [preview]);
 
   async function toggle(shot: ScreenshotV1) {
     if (openId === shot.id) { setOpenId(undefined); setPreview(undefined); return; }

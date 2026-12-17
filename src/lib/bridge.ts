@@ -221,6 +221,9 @@ function enrichPreviewDiagnostic(diagnostic: DiagnosticV1, state: WebState): Dia
   return { ...diagnostic, prompt: buildPrompt(diagnostic.candidates[0], state.settings.role, state.settings.goals, diagnostic.daysObserved, state.settings.locale, intake) };
 }
 
+/** Bytes per `String.fromCharCode` call, below engine argument limits. */
+const BASE64_CHUNK = 0x8000;
+
 function webScreenshotStatus(state: WebState): ScreenshotStatusV1 {
   const shots = state.screenshots ?? [];
   const deep = state.settings.deepCapture;
@@ -578,11 +581,15 @@ export const bridge = {
     return isTauri() ? invoke("list_screenshots") : loadWebState().screenshots ?? [];
   },
 
-  /** Returns a URL for an <img>. Revoke it with `URL.revokeObjectURL` when done. */
+  /** Returns a `data:` URL for an <img>; the app's CSP allows `data:` images but not `blob:`. */
   async readScreenshot(id: string): Promise<string> {
     if (isTauri()) {
-      const bytes = await invoke<ArrayBuffer>("read_screenshot", { id });
-      return URL.createObjectURL(new Blob([bytes], { type: "image/jpeg" }));
+      const bytes = new Uint8Array(await invoke<ArrayBuffer>("read_screenshot", { id }));
+      let binary = "";
+      for (let offset = 0; offset < bytes.length; offset += BASE64_CHUNK) {
+        binary += String.fromCharCode(...bytes.subarray(offset, offset + BASE64_CHUNK));
+      }
+      return `data:image/jpeg;base64,${btoa(binary)}`;
     }
     const shot = (loadWebState().screenshots ?? []).find((item) => item.id === id);
     if (!shot) throw new Error("La captura no existe");
