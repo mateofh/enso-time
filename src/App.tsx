@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent } from "react";
+import { CompanyProfileSettings, WorkAlignmentBadge, WorkAlignmentSummary, useWorkAlignment } from "./components/WorkAlignment";
 import {
   Activity,
   AlertCircle,
@@ -58,6 +59,7 @@ import type {
   TimelineBlockV1,
   TrackingStatus,
   WorkflowIntakeV1,
+  WorkAlignmentVerdictV1,
   AiConfigurationStatusV1,
   ConnectorClientV1,
   ConnectorPairingV1,
@@ -210,10 +212,11 @@ function Onboarding({ initial, onComplete }: { initial: SettingsV1; onComplete: 
 const RULE_CATEGORIES = CATEGORY_ORDER.filter((category) => !["unknown", "break"].includes(category));
 const SESSION_CATEGORIES = CATEGORY_ORDER.filter((category) => category !== "unknown");
 
-function Timeline({ blocks, locale, actions, onClassify, onClear, onSaveRule, onPreviewRule }: {
+function Timeline({ blocks, locale, actions, alignment, onClassify, onClear, onSaveRule, onPreviewRule }: {
   blocks: TimelineBlockV1[];
   locale: Locale;
   actions?: Map<string, DetectedActionV1[]>;
+  alignment?: Map<string, WorkAlignmentVerdictV1>;
   onClassify: (input: SessionClassificationInputV1) => Promise<SessionClassificationResultV1>;
   onClear: (blockId: string) => Promise<void>;
   onSaveRule: (rule: ClassificationRuleV1) => Promise<void>;
@@ -286,7 +289,7 @@ function Timeline({ blocks, locale, actions, onClassify, onClear, onSaveRule, on
           <time dateTime={block.start}>{formatTime(block.start, locale)}</time>
           <span className="timeline-rail" style={{ "--category-color": categoryColor(block.category) } as CSSProperties} aria-hidden="true" />
           <div className="timeline-copy">
-            <div><strong>{block.app}</strong><span>{formatDuration(block.durationSeconds, locale)}</span></div>
+            <div><strong>{block.app}</strong><span>{formatDuration(block.durationSeconds, locale)}</span><WorkAlignmentBadge verdict={alignment?.get(block.id)} locale={locale} /></div>
             <p title={block.title}>{block.activityLabel || block.title || categoryLabel(locale, block.category)}</p>
             <BlockActionChips actions={actions?.get(block.id)} locale={locale} />
           </div>
@@ -479,6 +482,8 @@ function TodayView({ settings, status, blocks, checkIns, onNavigate, onPause, on
   }, [blocks]);
   const totalSeconds = totals.reduce((sum, item) => sum + item.seconds, 0);
   const pending = checkIns.find((item) => item.status === "pending");
+  const alignmentState = useWorkAlignment(blocks, settings.companyProfile);
+  const alignment = useMemo(() => new Map(alignmentState.report.verdicts.map((verdict) => [verdict.blockId, verdict])), [alignmentState]);
   const date = new Intl.DateTimeFormat(locale, { weekday: "long", day: "numeric", month: "long" }).format(new Date());
   const actionsReport = useBlockActions(blocks, settings);
   const actionsByBlock = useMemo(() => new Map(actionsReport.blocks.map((item) => [item.blockId, item.actions])), [actionsReport]);
@@ -503,7 +508,7 @@ function TodayView({ settings, status, blocks, checkIns, onNavigate, onPause, on
       <div className="today-layout">
         <section className="section-block" aria-labelledby="timeline-title">
           <div className="section-heading"><div><p className="section-note">{copy.timelineHint}</p><h2 id="timeline-title">{copy.timeline}</h2></div><StatusPill status={status} locale={locale} /></div>
-          <Timeline blocks={blocks} locale={locale} actions={actionsByBlock} onClassify={onClassify} onClear={onClear} onSaveRule={onSaveRule} onPreviewRule={onPreviewRule} />
+          <Timeline blocks={blocks} locale={locale} actions={actionsByBlock} alignment={alignment} onClassify={onClassify} onClear={onClear} onSaveRule={onSaveRule} onPreviewRule={onPreviewRule} />
         </section>
         <aside className="day-summary" aria-labelledby="distribution-title">
           <p className="section-note">{copy.distributionHint}</p>
@@ -518,6 +523,7 @@ function TodayView({ settings, status, blocks, checkIns, onNavigate, onPause, on
               ))}
             </div>
           ) : <p className="inline-empty">{copy.emptyTimeline}</p>}
+          <WorkAlignmentSummary state={alignmentState} locale={locale} unexpectedError={messages(locale).common.unexpectedError} />
           <ActionsSummary report={actionsReport} locale={locale} />
           <div className="privacy-note"><LockKeyhole size={16} aria-hidden="true" /><span><strong>{copy.privateTitle}</strong>{copy.privateCopy}</span></div>
         </aside>
@@ -885,6 +891,7 @@ function SettingsView({ settings, status, classificationRules, onSave, onSaveRul
       <header className="page-header"><div><p className="page-context">{messages(draft.locale).common.local}</p><h1>{copy.title}</h1><p className="page-intro">{copy.intro}</p></div><button type="button" className="primary-button" disabled={!dirty || saving} onClick={() => void save()}><Check size={16} aria-hidden="true" />{copy.save}</button></header>
       <section className="settings-group"><div className="settings-intro"><Clock3 size={19} aria-hidden="true" /><div><h2>{copy.tracking}</h2><p>{copy.trackingHint}</p></div></div><div className="settings-fields"><div className="two-columns"><label>{copy.cadence}<select value={draft.cadenceMinutes} onChange={(event) => set("cadenceMinutes", Number(event.target.value) as 15 | 30 | 60)}><option value={15}>{copy.cadenceOption(15)}</option><option value={30}>{copy.cadenceOption(30)}</option><option value={60}>{copy.cadenceOption(60)}</option></select></label><label>{copy.retention}<select value={draft.retentionDays ?? "forever"} onChange={(event) => set("retentionDays", event.target.value === "forever" ? null : Number(event.target.value) as 30 | 90 | 365)}><option value={30}>{copy.retention30}</option><option value={90}>{copy.retention90}</option><option value={365}>{copy.retention365}</option><option value="forever">{copy.retentionForever}</option></select></label></div><div><p className="field-group-title">{copy.schedule}</p><p className="field-group-help">{copy.scheduleHint}</p><div className="two-columns"><label>{copy.start}<input type="time" value={draft.workSchedule.start} onChange={(event) => set("workSchedule", { ...draft.workSchedule, start: event.target.value })} /></label><label>{copy.end}<input type="time" value={draft.workSchedule.end} onChange={(event) => set("workSchedule", { ...draft.workSchedule, end: event.target.value })} /></label></div></div><label className="toggle-row"><span><strong>{copy.autostart}</strong><small>{copy.autostartHint}</small></span><input type="checkbox" role="switch" checked={draft.autostart} onChange={(event) => set("autostart", event.target.checked)} /></label><label className="toggle-row"><span><strong>{copy.titles}</strong><small>{copy.titlesHint}</small></span><input type="checkbox" role="switch" checked={draft.captureWindowTitles} onChange={(event) => set("captureWindowTitles", event.target.checked)} /></label></div></section>
       <section className="settings-group"><div className="settings-intro"><Languages size={19} aria-hidden="true" /><div><h2>{copy.appearance}</h2><p>{copy.appearanceHint}</p></div></div><div className="settings-fields"><div className="two-columns"><label>{copy.language}<select value={draft.locale} onChange={(event) => set("locale", event.target.value as Locale)}><option value="es-419">Español (Latinoamérica)</option><option value="en">English</option></select></label><label>{copy.theme}<select value={draft.theme} onChange={(event) => set("theme", event.target.value as SettingsV1["theme"])}><option value="ink">{copy.ink}</option><option value="paper">{copy.paper}</option><option value="system">{copy.system}</option></select></label></div><p>{copy.updatesHint}</p></div></section>
+      <CompanyProfileSettings draft={draft} saved={settings} onChange={setDraft} />
       <ActionAnalysisSettings draft={draft} onChange={setDraft} />
       <IntelligenceSettings draft={draft} saved={settings} experimental={status.experimentalIntelligence} onChange={setDraft} />
       <ClassificationRulesSettings rules={classificationRules} locale={draft.locale} onSave={onSaveRule} onDelete={onDeleteRule} />

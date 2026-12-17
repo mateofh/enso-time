@@ -174,6 +174,49 @@ export interface SettingsV1 {
   deepCapture: DeepCaptureSettingsV2;
   ai: AiSettingsV2;
   actionAnalysis: ActionAnalysisSettingsV1;
+  companyProfile: CompanyProfileV1;
+}
+
+/** What the company does and what this person is there to do; used only on this device. */
+export interface CompanyProfileV1 {
+  enabled: boolean;
+  companyDescription: string;
+  functions: string[];
+  clients: string[];
+  projects: string[];
+  workApps: string[];
+  workDomains: string[];
+  otherApps: string[];
+  otherDomains: string[];
+}
+
+export type WorkAlignmentStatus = "company" | "other" | "undetermined";
+export type WorkAlignmentReason =
+  | "project"
+  | "other-domain"
+  | "work-domain"
+  | "named-work"
+  | "function"
+  | "other-app"
+  | "personal-category"
+  | "work-app"
+  | "no-signal";
+
+export interface WorkAlignmentVerdictV1 {
+  blockId: string;
+  status: WorkAlignmentStatus;
+  reason: WorkAlignmentReason;
+  matched?: string | null;
+  outsideSchedule: boolean;
+}
+
+export interface WorkAlignmentReportV1 {
+  enabled: boolean;
+  companySeconds: number;
+  otherSeconds: number;
+  undeterminedSeconds: number;
+  outsideScheduleSeconds: number;
+  verdicts: WorkAlignmentVerdictV1[];
 }
 
 export interface TrackingStatus {

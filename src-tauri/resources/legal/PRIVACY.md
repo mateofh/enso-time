@@ -17,6 +17,12 @@ Deep context sources are disabled by default and controlled independently. Conne
 are rejected while tracking is paused or outside the configured work schedule. Context
 observations follow the same retention period as the timeline.
 
+If you fill in the optional company profile (what the company does, your role and
+responsibilities, clients, projects, and work and non-work apps and sites), Ensō Time
+stores it in the local settings and uses it only on this device to mark timeline blocks
+as company work, other work, or undetermined. The profile and those marks are not
+included in AI evaluation payloads and are not sent anywhere.
+
 This data is stored in the application's local data directory. The embedded
 ActivityWatch-derived server binds to loopback (`127.0.0.1`) and is not intended to be
 reachable from other devices. Operating-system backups, endpoint-management products,

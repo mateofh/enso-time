@@ -432,7 +432,7 @@ test("supports keyboard navigation and basic landmarks", async ({ page, browserE
   await page.getByRole("button", { name: "Configuración" }).focus();
   await page.keyboard.press("Enter");
   await expect(page.getByRole("heading", { name: "Configuración." })).toBeVisible();
-  await expect(page.getByRole("switch")).toHaveCount(3);
+  await expect(page.getByRole("switch")).toHaveCount(4);
 });
 
 
@@ -683,4 +683,30 @@ test("Automate states which answer the data supports and turns a hypothesis into
   await hypotheses.getByRole("button", { name: "Mapear este flujo" }).first().click();
   await expect(page.getByRole("heading", { name: "Describe cómo ocurre hoy." })).toBeVisible();
   await expect(page.getByText(/Ensō Time observó este recorrido: mail\.google\.com → excel\./)).toBeVisible();
+});
+
+test("tells company work from other work with the reason for each block", async ({ page, browserErrors: _browserErrors }) => {
+  await seedBridge(page);
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "Empresa u otra cosa" })).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Configuración" }).click();
+  const section = page.getByRole("region", { name: "Empresa y rol" });
+  await section.getByRole("switch", { name: /Distinguir trabajo de la empresa/ }).check();
+  await section.getByLabel("Qué hace la empresa").fill("Estudio de diseño y automatización");
+  await section.getByLabel("Proyectos").fill("Publicación semanal");
+  await section.getByLabel("Apps de trabajo", { exact: true }).fill("Visual Studio Code\nFigma");
+  await section.getByLabel("Apps que no son de la empresa").fill("Arc");
+  await page.getByRole("button", { name: "Guardar cambios" }).click();
+  await expect(page.getByText("Configuración guardada")).toBeVisible();
+  await expect.poll(() => page.evaluate((key) => JSON.parse(localStorage.getItem(key)!).settings.companyProfile.workApps, STORAGE_KEY)).toEqual(["Visual Studio Code", "Figma"]);
+
+  await page.getByRole("button", { name: "Hoy" }).click();
+  const summary = page.getByRole("region", { name: "Empresa u otra cosa" });
+  await expect(summary).toBeVisible();
+  await expect(summary.getByText("Empresa", { exact: true })).toBeVisible();
+  await expect(page.getByLabel("Empresa. App de trabajo: Visual Studio Code")).toBeVisible();
+  await expect(page.getByLabel("Empresa. Menciona: Publicación semanal")).toBeVisible();
+  await expect(page.getByLabel("Otra cosa. App fuera de la empresa: Arc")).toBeVisible();
+  await expect(page.getByLabel("Sin determinar. Ninguna señal del perfil coincide").first()).toBeVisible();
 });

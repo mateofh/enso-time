@@ -340,6 +340,28 @@ pub fn get_timeline(
     )
 }
 
+/// Company work, other work and undetermined time for the range, block by block. It is
+/// computed on this device from data already captured; nothing is sent anywhere.
+#[tauri::command]
+pub fn get_work_alignment(
+    state: State<'_, AppState>,
+    from: String,
+    to: String,
+) -> Result<crate::work_alignment::WorkAlignmentReportV1, String> {
+    let settings = state.store.settings()?;
+    if !settings.company_profile.enabled {
+        return Ok(crate::work_alignment::WorkAlignmentReportV1::default());
+    }
+    let blocks = timeline_for_review(&state, &from, &to)?;
+    let checkins = state.store.checkins_between(&from, &to)?;
+    Ok(crate::work_alignment::align(
+        &blocks,
+        &checkins,
+        &settings.company_profile,
+        &|moment| inside_work_schedule(&settings, moment),
+    ))
+}
+
 #[tauri::command]
 pub fn list_checkins(state: State<'_, AppState>) -> Result<Vec<CheckInV1>, String> {
     state.store.checkins()

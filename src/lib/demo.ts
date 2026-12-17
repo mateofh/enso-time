@@ -33,6 +33,7 @@ export const demoSettings: SettingsV1 = {
   },
   ai: { enabled: false, weeklyEnabled: false, weeklyDay: 1, weeklyHour: 8 },
   actionAnalysis: { enabled: false, location: "local" },
+  companyProfile: { enabled: false, companyDescription: "", functions: [], clients: [], projects: [], workApps: [], workDomains: [], otherApps: [], otherDomains: [] },
 };
 
 export const demoTimeline: TimelineBlockV1[] = [

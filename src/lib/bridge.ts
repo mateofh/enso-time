@@ -4,6 +4,7 @@ import { buildPrompt, createDiagnostic } from "./diagnostics";
 import { migrateWorkflowIntakes, upsertWorkflowIntake } from "./workflowIntakes";
 import { buildPreviewBlueprint, emptyBlueprintDraft } from "./blueprints";
 import { canonicalCandidateLabel } from "./candidateIdentity";
+import { alignBlocks, emptyCompanyProfile, insideSchedule } from "./workAlignment";
 import type {
   AutomationBlueprintDraftV1,
   AutomationBlueprintV1,
@@ -42,6 +43,7 @@ import type {
   ScreenshotStatusV1,
   ScreenshotV1,
   ActionsReportV1,
+  WorkAlignmentReportV1,
 } from "./types";
 import { emptyActionsReport, inferActions } from "./actions";
 
@@ -102,6 +104,7 @@ function loadWebState(): WebState {
           },
           ai: { ...demoSettings.ai, ...(rawState.settings?.ai ?? {}) },
           actionAnalysis: { ...demoSettings.actionAnalysis, ...(rawState.settings?.actionAnalysis ?? {}) },
+          companyProfile: { ...emptyCompanyProfile, ...(rawState.settings?.companyProfile ?? {}) },
         },
       };
       if (!Array.isArray(state.workflowIntakes)) return state;
@@ -241,6 +244,11 @@ function webScreenshotStatus(state: WebState): ScreenshotStatusV1 {
   };
 }
 
+/** Settings from an older backend may predate the company profile; fill it in as off. */
+function withCompanyProfile(settings: SettingsV1): SettingsV1 {
+  return { ...settings, companyProfile: { ...emptyCompanyProfile, ...(settings.companyProfile ?? {}) } };
+}
+
 export const bridge = {
   async completeInstallerSmokeTest(): Promise<void> {
     if (isTauri()) await invoke("complete_installer_smoke_test");
@@ -252,11 +260,11 @@ export const bridge = {
   },
 
   async getSettings(): Promise<SettingsV1> {
-    return isTauri() ? invoke("get_settings") : loadWebState().settings;
+    return isTauri() ? withCompanyProfile(await invoke<SettingsV1>("get_settings")) : loadWebState().settings;
   },
 
   async saveSettings(settings: SettingsV1): Promise<SettingsV1> {
-    if (isTauri()) return invoke("save_settings", { settings });
+    if (isTauri()) return withCompanyProfile(await invoke<SettingsV1>("save_settings", { settings }));
     const state = loadWebState();
     saveWebState({ ...state, settings });
     return settings;
@@ -447,6 +455,13 @@ export const bridge = {
     const state = loadWebState();
     state.classificationRules = (state.classificationRules ?? []).filter((item) => item.id !== id);
     saveWebState(state);
+  },
+
+  async getWorkAlignment(from: string, to: string): Promise<WorkAlignmentReportV1> {
+    if (isTauri()) return invoke("get_work_alignment", { from, to });
+    const state = loadWebState();
+    const blocks = await bridge.getTimeline(from, to);
+    return alignBlocks(blocks, state.checkIns, state.settings.companyProfile, (moment) => insideSchedule(state.settings.workSchedule, moment));
   },
 
   async listCheckIns(): Promise<CheckInV1[]> {
