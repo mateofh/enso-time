@@ -151,6 +151,10 @@ h2 { font-size: 25px; line-height: 1.15; }
 .privacy-note span { display: grid; gap: 4px; font-size: 11px; line-height: 1.45; }
 .privacy-note strong { color: var(--text); font-size: 12px; }
 .inline-empty { margin: 26px 0; color: var(--text-secondary); font-size: 13px; line-height: 1.55; }
+.work-alignment { margin-top: 34px; padding-top: 20px; border-top: 1px solid var(--border); }
+.work-alignment-note { margin: 16px 0 0; color: var(--text-secondary); font-size: 11px; line-height: 1.45; }
+.work-alignment-badge { display: inline-flex; align-items: center; gap: 5px; margin-left: auto; color: var(--text-secondary); font-size: 10px; white-space: nowrap; }
+.work-alignment-badge i { width: 6px; height: 6px; border-radius: 50%; flex: none; }
 
 .checkin-form { max-width: 720px; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); padding: 28px 0 32px; display: grid; gap: 22px; }
 .interval-label { display: flex; gap: 12px; align-items: center; color: var(--blue); }
@@ -361,6 +365,7 @@ input:hover, select:hover, textarea:hover { border-color: var(--border-strong); 
 .settings-group { display: grid; grid-template-columns: minmax(200px, .8fr) minmax(350px, 1.5fr); gap: 50px; padding: 32px 0; border-top: 1px solid var(--border); }
 .settings-group:last-child { border-bottom: 1px solid var(--border); }
 .settings-intro { display: flex; align-items: flex-start; gap: 12px; color: var(--blue); }
+.settings-intro > svg { flex: none; }
 .settings-intro h2 { color: var(--text); font-size: 19px; }
 .settings-intro p { color: var(--text-secondary); font-size: 11px; line-height: 1.5; }
 .settings-fields { display: grid; gap: 20px; }

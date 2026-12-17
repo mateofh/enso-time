@@ -24,6 +24,7 @@ mod runtime_sessions;
 mod screen_ocr;
 mod screenshots;
 mod storage;
+mod work_alignment;
 
 use activitywatch::ActivityWatchRuntime;
 use commands::AppState;
@@ -149,6 +150,7 @@ pub fn run() {
             commands::retry_capture,
             commands::request_accessibility_permission,
             commands::get_timeline,
+            commands::get_work_alignment,
             commands::list_classification_rules,
             commands::list_review_groups,
             commands::apply_review_group,

@@ -154,6 +154,62 @@ impl Default for AiSettingsV2 {
     }
 }
 
+/// What the company does and what this person is there to do, used only on this device
+/// to tell company work from other work. It never enters the AI evidence bundle.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CompanyProfileV1 {
+    #[serde(default)]
+    pub enabled: bool,
+    #[serde(default)]
+    pub company_description: String,
+    /// The person's responsibilities, next to the existing `SettingsV1::role`.
+    #[serde(default)]
+    pub functions: Vec<String>,
+    #[serde(default)]
+    pub clients: Vec<String>,
+    #[serde(default)]
+    pub projects: Vec<String>,
+    #[serde(default)]
+    pub work_apps: Vec<String>,
+    #[serde(default)]
+    pub work_domains: Vec<String>,
+    #[serde(default)]
+    pub other_apps: Vec<String>,
+    #[serde(default)]
+    pub other_domains: Vec<String>,
+}
+
+pub const COMPANY_PROFILE_MAX_ITEMS: usize = 200;
+
+impl CompanyProfileV1 {
+    pub fn validate(&self) -> Result<(), String> {
+        if self.company_description.chars().count() > 2_000 {
+            return Err("La descripción de la empresa excede 2000 caracteres".into());
+        }
+        for list in [
+            &self.functions,
+            &self.clients,
+            &self.projects,
+            &self.work_apps,
+            &self.work_domains,
+            &self.other_apps,
+            &self.other_domains,
+        ] {
+            if list.len() > COMPANY_PROFILE_MAX_ITEMS
+                || list.iter().any(|value| {
+                    value.trim().is_empty()
+                        || value.chars().count() > 200
+                        || value.chars().any(char::is_control)
+                })
+            {
+                return Err("El perfil de empresa contiene un valor inválido".into());
+            }
+        }
+        Ok(())
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ClassificationRuleV1 {
@@ -470,6 +526,8 @@ pub struct SettingsV1 {
     pub ai: AiSettingsV2,
     #[serde(default)]
     pub action_analysis: ActionAnalysisSettingsV1,
+    #[serde(default)]
+    pub company_profile: CompanyProfileV1,
 }
 
 impl Default for SettingsV1 {
@@ -496,6 +554,7 @@ impl Default for SettingsV1 {
             deep_capture: DeepCaptureSettingsV2::default(),
             ai: AiSettingsV2::default(),
             action_analysis: ActionAnalysisSettingsV1::default(),
+            company_profile: CompanyProfileV1::default(),
         }
     }
 }
@@ -642,6 +701,7 @@ impl SettingsV1 {
         {
             return Err("El presupuesto mensual de IA no es válido".into());
         }
+        self.company_profile.validate()?;
         Ok(())
     }
 }
