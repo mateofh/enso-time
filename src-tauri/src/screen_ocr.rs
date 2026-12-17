@@ -9,17 +9,31 @@ pub struct ScreenOcrStatusV1 {
     pub last_error: Option<String>,
 }
 
+/// One pass over the front screen. `full_text` and `jpeg` are filled only when
+/// the caller keeps captures locally; otherwise only the terms survive.
+#[derive(Debug, Default)]
+pub struct ScreenCapture {
+    pub app: String,
+    pub terms: Vec<String>,
+    pub full_text: String,
+    pub jpeg: Option<Vec<u8>>,
+}
+
+pub const MAX_TERMS: usize = 30;
+
 #[cfg(all(target_os = "macos", not(test)))]
 mod platform {
     use objc2::rc::autoreleasepool;
     use objc2::runtime::AnyObject;
     use objc2::{AnyThread, ClassType};
+    use objc2_app_kit::{NSBitmapImageFileType, NSBitmapImageRep, NSImageCompressionFactor};
+    use objc2_core_graphics::CGImage;
     #[allow(deprecated)]
     use objc2_core_graphics::{
         CGDisplayCreateImage, CGMainDisplayID, CGPreflightScreenCaptureAccess,
         CGRequestScreenCaptureAccess,
     };
-    use objc2_foundation::{NSArray, NSDictionary};
+    use objc2_foundation::{NSArray, NSDictionary, NSNumber, NSString};
     use objc2_vision::{
         VNImageOption, VNImageRequestHandler, VNRecognizeTextRequest, VNRecognizedTextObservation,
         VNRequest, VNRequestTextRecognitionLevel,
@@ -42,9 +56,13 @@ mod platform {
         CGRequestScreenCaptureAccess()
     }
 
-    pub fn recognize_front_screen(
+    /// JPEG quality for locally kept captures: legible text at a fraction of PNG size.
+    const JPEG_QUALITY: f64 = 0.6;
+
+    pub fn capture_front_screen(
         excluded_apps: &[String],
-    ) -> Result<(String, Vec<String>), String> {
+        keep_image: bool,
+    ) -> Result<super::ScreenCapture, String> {
         let active = crate::macos_capture::current_window(false).app;
         if crate::process_context::is_excluded_app(&active, excluded_apps) {
             return Err("excluded-app".into());
@@ -58,7 +76,8 @@ mod platform {
             let image = CGDisplayCreateImage(CGMainDisplayID())
                 .ok_or_else(|| "No se pudo capturar la pantalla principal".to_string())?;
             // Fast recognition and background processing keep the periodic task bounded.
-            // `image` remains in memory and is released as soon as Vision returns.
+            // Unless the user keeps captures locally, `image` stays in memory and is
+            // released as soon as Vision returns.
             let request = VNRecognizeTextRequest::new();
             request.setRecognitionLevel(VNRequestTextRecognitionLevel::Fast);
             request.setUsesLanguageCorrection(false);
@@ -81,6 +100,7 @@ mod platform {
                 .map_err(|error| format!("Vision OCR: {error}"))?;
 
             let mut terms = BTreeSet::new();
+            let mut lines = Vec::new();
             if let Some(results) = unsafe { base_request.results() } {
                 for observation in results.iter() {
                     let Some(text_observation) =
@@ -92,14 +112,41 @@ mod platform {
                     let Some(candidate) = candidates.firstObject() else {
                         continue;
                     };
-                    collect_terms(&candidate.string().to_string(), &mut terms);
-                    if terms.len() >= 30 {
+                    let line = candidate.string().to_string();
+                    collect_terms(&line, &mut terms);
+                    if keep_image {
+                        lines.push(line);
+                    } else if terms.len() >= super::MAX_TERMS {
                         break;
                     }
                 }
             }
-            Ok((active, terms.into_iter().take(30).collect()))
+            let jpeg = if keep_image {
+                Some(encode_jpeg(&image)?)
+            } else {
+                None
+            };
+            Ok(super::ScreenCapture {
+                app: active,
+                terms: terms.into_iter().take(super::MAX_TERMS).collect(),
+                full_text: lines.join("\n"),
+                jpeg,
+            })
         })
+    }
+
+    fn encode_jpeg(image: &CGImage) -> Result<Vec<u8>, String> {
+        let representation = NSBitmapImageRep::initWithCGImage(NSBitmapImageRep::alloc(), image);
+        let quality = NSNumber::new_f64(JPEG_QUALITY);
+        let quality_object: &AnyObject = &quality;
+        let key: &NSString = unsafe { NSImageCompressionFactor };
+        let properties = NSDictionary::from_slices(&[key], &[quality_object]);
+        let data = unsafe {
+            representation
+                .representationUsingType_properties(NSBitmapImageFileType::JPEG, &properties)
+        }
+        .ok_or_else(|| "No se pudo convertir la captura a JPEG".to_string())?;
+        Ok(data.to_vec())
     }
 
     fn collect_terms(value: &str, terms: &mut BTreeSet<String>) {
@@ -114,7 +161,7 @@ mod platform {
                 continue;
             }
             terms.insert(token.to_lowercase());
-            if terms.len() >= 30 {
+            if terms.len() >= super::MAX_TERMS {
                 return;
             }
         }
@@ -132,11 +179,12 @@ mod platform {
     pub fn request_permission() -> bool {
         false
     }
-    pub fn recognize_front_screen(
+    pub fn capture_front_screen(
         _excluded_apps: &[String],
-    ) -> Result<(String, Vec<String>), String> {
+        _keep_image: bool,
+    ) -> Result<super::ScreenCapture, String> {
         Err("El OCR de pantalla todavía no está disponible en este sistema".into())
     }
 }
 
-pub use platform::{permission, recognize_front_screen, request_permission, supported};
+pub use platform::{capture_front_screen, permission, request_permission, supported};

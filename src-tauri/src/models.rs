@@ -61,6 +61,13 @@ pub struct DeepCaptureSettingsV2 {
     pub screenshots: SourcePolicyV2,
     #[serde(default = "default_screenshot_interval")]
     pub screenshot_interval_minutes: u16,
+    /// Where screen captures go: `memory` (OCR terms only, pixels discarded),
+    /// `local` (image and redacted OCR text kept on this computer) or `cloud`
+    /// (modelled only; refused until a destination is decided).
+    #[serde(default = "default_screenshot_storage")]
+    pub screenshot_storage: String,
+    #[serde(default = "default_screenshot_retention_days")]
+    pub screenshot_retention_days: u16,
     #[serde(default)]
     pub browser_text_allowlist: Vec<String>,
     #[serde(default)]
@@ -73,6 +80,17 @@ fn default_screenshot_interval() -> u16 {
     15
 }
 
+pub const SCREENSHOT_STORAGE_MODES: [&str; 3] = ["memory", "local", "cloud"];
+pub const SCREENSHOT_RETENTION_DAYS: [u16; 5] = [1, 3, 7, 14, 30];
+
+fn default_screenshot_storage() -> String {
+    "memory".into()
+}
+
+fn default_screenshot_retention_days() -> u16 {
+    7
+}
+
 impl Default for DeepCaptureSettingsV2 {
     fn default() -> Self {
         Self {
@@ -81,6 +99,8 @@ impl Default for DeepCaptureSettingsV2 {
             shell: SourcePolicyV2::default(),
             screenshots: SourcePolicyV2::default(),
             screenshot_interval_minutes: default_screenshot_interval(),
+            screenshot_storage: default_screenshot_storage(),
+            screenshot_retention_days: default_screenshot_retention_days(),
             browser_text_allowlist: Vec::new(),
             excluded_apps: vec![
                 "1Password".into(),
@@ -507,6 +527,15 @@ impl SettingsV1 {
             5 | 15 | 30 | 60
         ) {
             return Err("El intervalo de capturas debe ser 5, 15, 30 o 60 minutos".into());
+        }
+        if !SCREENSHOT_STORAGE_MODES.contains(&self.deep_capture.screenshot_storage.as_str()) {
+            return Err("El destino de las capturas no es válido".into());
+        }
+        if self.deep_capture.screenshot_storage == "cloud" {
+            return Err("El destino en la nube para capturas todavía no está disponible".into());
+        }
+        if !SCREENSHOT_RETENTION_DAYS.contains(&self.deep_capture.screenshot_retention_days) {
+            return Err("La retención de capturas debe ser 1, 3, 7, 14 o 30 días".into());
         }
         if self.deep_capture.browser_text_allowlist.len() > 250
             || self.deep_capture.excluded_sites.len() > 250

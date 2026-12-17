@@ -25,6 +25,8 @@ export const demoSettings: SettingsV1 = {
     shell: { enabled: false, cloudAllowed: false },
     screenshots: { enabled: false, cloudAllowed: false },
     screenshotIntervalMinutes: 15,
+    screenshotStorage: "memory",
+    screenshotRetentionDays: 7,
     browserTextAllowlist: [],
     excludedApps: ["1Password", "Bitwarden", "Passwords", "Keychain Access"],
     excludedSites: [],

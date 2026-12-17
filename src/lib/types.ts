@@ -46,6 +46,9 @@ export interface DeepCaptureSettingsV2 {
   shell: SourcePolicyV2;
   screenshots: SourcePolicyV2;
   screenshotIntervalMinutes: 5 | 15 | 30 | 60;
+  /** `cloud` is modelled only: the backend refuses it until a destination exists. */
+  screenshotStorage: ScreenshotStorageMode;
+  screenshotRetentionDays: ScreenshotRetentionDays;
   browserTextAllowlist: string[];
   excludedApps: string[];
   excludedSites: string[];
@@ -572,6 +575,26 @@ export interface ConnectorClientV1 {
   createdAt: string;
   lastSeenAt?: string;
   revokedAt?: string;
+}
+
+export type ScreenshotStorageMode = "memory" | "local" | "cloud";
+export type ScreenshotRetentionDays = 1 | 3 | 7 | 14 | 30;
+
+export interface ScreenshotV1 {
+  id: string;
+  capturedAt: string;
+  app: string;
+  ocrText: string;
+  bytes: number;
+}
+
+export interface ScreenshotStatusV1 {
+  mode: ScreenshotStorageMode;
+  enabled: boolean;
+  paused: boolean;
+  retentionDays: number;
+  count: number;
+  totalBytes: number;
 }
 
 export interface ScreenOcrStatusV1 {

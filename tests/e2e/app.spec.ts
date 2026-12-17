@@ -48,6 +48,8 @@ interface SeedOverrides {
   captureIssue?: CaptureIssue | null;
   checkIns?: unknown[];
   experimentalIntelligence?: boolean;
+  deepCapture?: Record<string, unknown>;
+  screenshots?: unknown[];
 }
 
 async function seedBridge(page: Page, overrides: SeedOverrides = {}) {
@@ -56,6 +58,7 @@ async function seedBridge(page: Page, overrides: SeedOverrides = {}) {
     onboardingCompleted: overrides.onboardingCompleted ?? settings.onboardingCompleted,
     locale: overrides.locale ?? settings.locale,
     captureWindowTitles: overrides.captureWindowTitles ?? settings.captureWindowTitles,
+    deepCapture: { ...settings.deepCapture, ...overrides.deepCapture },
   };
   await page.addInitScript(({ key, state }) => {
     if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify(state));
@@ -66,6 +69,7 @@ async function seedBridge(page: Page, overrides: SeedOverrides = {}) {
       checkIns: overrides.checkIns ?? [pendingCheckIn],
       captureIssue: overrides.captureIssue,
       experimentalIntelligence: overrides.experimentalIntelligence,
+      screenshots: overrides.screenshots,
     },
   });
 }
@@ -550,6 +554,58 @@ test("release builds hide cloud evaluation and screen OCR but keep local connect
   await expect(page.getByLabel("API key de OpenRouter")).toHaveCount(0);
   await page.getByRole("button", { name: "Automatizar" }).click();
   await expect(page.getByRole("button", { name: "Revisar payload" })).toHaveCount(0);
+});
+
+const keptScreenshots = [
+  { id: "00000000-0000-4000-8000-000000000001", capturedAt: "2026-08-21T15:00:00.000Z", app: "Editor de rutas", ocrText: "Plan semanal [REDACTED]", bytes: 180_000 },
+  { id: "00000000-0000-4000-8000-000000000002", capturedAt: "2026-08-21T14:45:00.000Z", app: "Hoja de cálculo", ocrText: "", bytes: 120_000 },
+];
+
+test("keeps screen captures locally with a visible pause and lets the person review and delete them", async ({ page, browserErrors: _browserErrors }) => {
+  await seedBridge(page, {
+    experimentalIntelligence: true,
+    deepCapture: { screenshots: { enabled: true, cloudAllowed: false }, screenshotStorage: "local", screenshotRetentionDays: 7 },
+    screenshots: keptScreenshots,
+  });
+  await page.goto("/");
+
+  const indicator = page.locator(".screenshot-indicator");
+  await expect(indicator).toContainText("Capturas de pantalla activas · se guardan en este equipo");
+  await indicator.getByRole("button", { name: "Pausar capturas" }).click();
+  await expect(indicator).toContainText("Capturas de pantalla en pausa");
+  await indicator.getByRole("button", { name: "Reanudar capturas" }).click();
+  await expect(indicator).toContainText("se guardan en este equipo");
+
+  await page.getByRole("button", { name: "Configuración" }).click();
+  const storage = page.getByLabel("Qué hacer con cada captura");
+  await expect(storage).toHaveValue("local");
+  await expect(storage.locator("option[value=cloud]")).toHaveAttribute("disabled", "");
+  await expect(page.getByText("Destino en la nube pendiente: ninguna captura sale de este equipo.")).toBeVisible();
+  await expect(page.getByLabel("Borrar capturas guardadas después de")).toHaveValue("7");
+
+  const library = page.locator(".screenshot-library");
+  await expect(library).toContainText("2 capturas");
+  await library.getByRole("button", { name: "Ver" }).first().click();
+  await expect(library.getByRole("img", { name: /Captura de Editor de rutas/ })).toBeVisible();
+  await library.getByText("Texto leído (redactado)").click();
+  await expect(library.locator("pre")).toContainText("[REDACTED]");
+  await library.getByRole("button", { name: /^Borrar: Hoja de cálculo/ }).click();
+  await expect(library).toContainText("1 captura");
+  await library.getByRole("button", { name: "Borrar todas" }).click();
+  await library.getByRole("button", { name: "Confirmar: borrar 1 captura" }).click();
+  await expect(library).toContainText("No hay capturas guardadas.");
+
+  await storage.selectOption("memory");
+  await expect(page.getByLabel("Borrar capturas guardadas después de")).toHaveCount(0);
+  await page.getByRole("button", { name: "Guardar cambios" }).click();
+  await expect(indicator).toContainText("Capturas de pantalla activas · solo se lee el texto");
+});
+
+test("release builds never show screen capture as active", async ({ page, browserErrors: _browserErrors }) => {
+  await seedBridge(page, { deepCapture: { screenshots: { enabled: true, cloudAllowed: false }, screenshotStorage: "local" } });
+  await page.goto("/");
+  await expect(page.getByRole("button", { name: "Hoy" })).toBeVisible();
+  await expect(page.locator(".screenshot-indicator")).toHaveCount(0);
 });
 
 test("previews, authorizes, and runs the independent AI evaluation", async ({ page, browserErrors: _browserErrors }) => {

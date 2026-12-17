@@ -99,3 +99,36 @@ describe("preview persistence evidence guards", () => {
     expect(saved.evidence.observedEpisodes).toEqual(observedEpisodes);
   });
 });
+
+describe("preview screenshot capture", () => {
+  afterEach(() => vi.unstubAllGlobals());
+  const shot = (id: string, bytes: number) => ({ id, capturedAt: "2026-08-21T15:00:00.000Z", app: "Editor", ocrText: "", bytes });
+  function stubState(state: Record<string, unknown>) {
+    let stored = JSON.stringify(state);
+    vi.stubGlobal("window", {});
+    vi.stubGlobal("localStorage", { getItem: () => stored, setItem: (_key: string, value: string) => { stored = value; } });
+  }
+
+  it("old settings default to keeping nothing, and release builds never report capture on", async () => {
+    stubState({ settings: { locale: "es-419", deepCapture: { screenshots: { enabled: true, cloudAllowed: false } } }, checkIns: [] });
+    const settings = await bridge.getSettings();
+    expect(settings.deepCapture.screenshotStorage).toBe("memory");
+    expect(settings.deepCapture.screenshotRetentionDays).toBe(7);
+    expect((await bridge.getScreenshotStatus()).enabled).toBe(false);
+  });
+
+  it("pauses, counts and deletes kept captures", async () => {
+    stubState({
+      settings: { locale: "es-419", deepCapture: { screenshots: { enabled: true, cloudAllowed: false }, screenshotStorage: "local" } },
+      checkIns: [], experimentalIntelligence: true, screenshots: [shot("a", 1000), shot("b", 500)],
+    });
+    expect(await bridge.getScreenshotStatus()).toMatchObject({ enabled: true, mode: "local", paused: false, count: 2, totalBytes: 1500 });
+    expect((await bridge.setScreenshotCapturePaused(true)).paused).toBe(true);
+    expect((await bridge.getScreenshotStatus()).paused).toBe(true);
+    await bridge.deleteScreenshot("a");
+    expect((await bridge.listScreenshots()).map((item) => item.id)).toEqual(["b"]);
+    expect(await bridge.deleteAllScreenshots()).toBe(1);
+    expect(await bridge.listScreenshots()).toEqual([]);
+    await expect(bridge.readScreenshot("a")).rejects.toThrow();
+  });
+});

@@ -34,9 +34,26 @@ activity data to any AI service and do not capture the screen.
 The following applies only to development builds made with the
 `experimental-intelligence` feature. Those features are still under security review.
 
-The macOS OCR path uses Apple Vision locally: screenshot pixels and full OCR output are
-held only in memory and are not written to disk. Up to 30 normalized terms may be stored
-for an observation. Apps on the exclusion list are skipped.
+The macOS OCR path uses Apple Vision locally. Screen capture is off by default, and you
+choose what happens to each capture:
+
+- **Read the text only** (default when capture is on): screenshot pixels and full OCR
+  output are held only in memory and are not written to disk. Up to 30 normalized terms
+  may be stored for an observation.
+- **Keep image and text on this computer**: each capture is saved as a JPEG in the app's
+  data folder, together with its full OCR text after automatic redaction of emails, card
+  numbers, phone numbers, and key-like tokens. The image itself is not redacted and shows
+  whatever was on screen. Kept captures are deleted after the retention period you pick
+  (1 to 30 days, 7 by default), and you can view or delete them, one by one or all at
+  once, from Settings. Deleting all app data deletes them too. They never enter an AI
+  payload.
+- **Send to the cloud** is shown but cannot be selected: no destination exists yet, and
+  no capture leaves your computer.
+
+While capture is on, the app window shows a notice on every view with a button to pause
+it. No capture is taken while an app on the exclusion list is the active app. Each
+capture covers the whole main display, so an excluded app that is visible but not active
+does appear in a kept image.
 
 The optional OpenRouter evaluator sends a minimized evidence bundle only after you:
 
