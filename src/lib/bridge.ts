@@ -41,7 +41,9 @@ import type {
   ScreenOcrStatusV1,
   ScreenshotStatusV1,
   ScreenshotV1,
+  ActionsReportV1,
 } from "./types";
+import { emptyActionsReport, inferActions } from "./actions";
 
 const STORAGE_KEY = "enso-time-web-state-v1";
 
@@ -99,6 +101,7 @@ function loadWebState(): WebState {
             screenshots: { ...demoSettings.deepCapture.screenshots, ...(rawState.settings?.deepCapture?.screenshots ?? {}) },
           },
           ai: { ...demoSettings.ai, ...(rawState.settings?.ai ?? {}) },
+          actionAnalysis: { ...demoSettings.actionAnalysis, ...(rawState.settings?.actionAnalysis ?? {}) },
         },
       };
       if (!Array.isArray(state.workflowIntakes)) return state;
@@ -563,6 +566,14 @@ export const bridge = {
 
   async requestScreenOcrPermission(): Promise<ScreenOcrStatusV1> {
     return isTauri() ? invoke("request_screen_ocr_permission") : { supported: false, permission: "unsupported" };
+  },
+
+  async getBlockActions(from: string, to: string): Promise<ActionsReportV1> {
+    if (isTauri()) return invoke("get_block_actions", { from, to });
+    const state = loadWebState();
+    if (!state.settings.actionAnalysis.enabled) return emptyActionsReport();
+    // The preview has no connector observations; kept-capture stand-ins play the screen text.
+    return inferActions(await bridge.getTimeline(from, to), [], state.screenshots ?? []);
   },
 
   async getScreenshotStatus(): Promise<ScreenshotStatusV1> {

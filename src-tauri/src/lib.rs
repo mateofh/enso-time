@@ -1,3 +1,4 @@
+mod actions;
 mod activitywatch;
 mod blueprint;
 #[cfg(test)]
@@ -178,6 +179,7 @@ pub fn run() {
             commands::save_context_observation,
             commands::get_screen_ocr_status,
             commands::request_screen_ocr_permission,
+            commands::get_block_actions,
             commands::get_screenshot_status,
             commands::set_screenshot_capture_paused,
             commands::list_screenshots,

@@ -432,7 +432,7 @@ test("supports keyboard navigation and basic landmarks", async ({ page, browserE
   await page.getByRole("button", { name: "Configuración" }).focus();
   await page.keyboard.press("Enter");
   await expect(page.getByRole("heading", { name: "Configuración." })).toBeVisible();
-  await expect(page.getByRole("switch")).toHaveCount(2);
+  await expect(page.getByRole("switch")).toHaveCount(3);
 });
 
 
@@ -606,6 +606,31 @@ test("release builds never show screen capture as active", async ({ page, browse
   await page.goto("/");
   await expect(page.getByRole("button", { name: "Hoy" })).toBeVisible();
   await expect(page.locator(".screenshot-indicator")).toHaveCount(0);
+});
+
+test("detects what the person did and decided in each app, with the evidence for each", async ({ page, browserErrors: _browserErrors }) => {
+  const insideChromeBlock = new Date(Date.now() - 3.2 * 3600_000).toISOString();
+  await seedBridge(page, {
+    screenshots: [{ id: "00000000-0000-4000-8000-000000000003", capturedAt: insideChromeBlock, app: "Google Chrome", ocrText: "Aprobar pago\nCancelar", bytes: 90_000 }],
+  });
+  await page.goto("/");
+  await expect(page.locator(".action-chip")).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Qué hizo y decidió en cada app" })).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Configuración" }).click();
+  const location = page.getByLabel("Dónde se analiza");
+  await expect(location).toBeDisabled();
+  await page.getByRole("switch", { name: /Detectar acciones y decisiones/ }).check();
+  await expect(location).toHaveValue("local");
+  await expect(location.locator("option[value=cloud]")).toHaveAttribute("disabled", "");
+  await page.getByRole("button", { name: "Guardar cambios" }).click();
+
+  await page.getByRole("button", { name: "Hoy" }).click();
+  const summary = page.getByRole("region", { name: "Qué hizo y decidió en cada app" });
+  await expect(summary).toContainText("Slack");
+  await expect(summary).toContainText("Conversó por chat");
+  await expect(page.getByLabel("Acción: Diseñó. «figma» por la app o el sitio")).toBeVisible();
+  await expect(page.getByLabel("Decisión (posible): Confirmó un pago. «aprobar pago» en el texto de una captura guardada")).toBeVisible();
 });
 
 test("previews, authorizes, and runs the independent AI evaluation", async ({ page, browserErrors: _browserErrors }) => {

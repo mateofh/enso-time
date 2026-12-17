@@ -32,6 +32,7 @@ export const demoSettings: SettingsV1 = {
     excludedSites: [],
   },
   ai: { enabled: false, weeklyEnabled: false, weeklyDay: 1, weeklyHour: 8 },
+  actionAnalysis: { enabled: false, location: "local" },
 };
 
 export const demoTimeline: TimelineBlockV1[] = [

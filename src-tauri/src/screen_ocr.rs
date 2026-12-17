@@ -19,6 +19,7 @@ pub struct ScreenCapture {
     pub jpeg: Option<Vec<u8>>,
 }
 
+#[cfg_attr(test, allow(dead_code))] // only the macOS capture path reads it
 pub const MAX_TERMS: usize = 30;
 
 #[cfg(all(target_os = "macos", not(test)))]
