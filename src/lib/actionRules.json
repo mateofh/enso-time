@@ -1,0 +1,430 @@
+{
+  "schemaVersion": 1,
+  "notes": "Shared by src-tauri/src/actions.rs (include_str!) and src/lib/actions.ts. Phrases, cues and app names are matched as whole-word sequences after lowercasing and removing accents; a domain matches its host or any subdomain. `phrases` are completed forms (approved, merged, sent): a match in a title or connector is `observed`. `cues` are page names, buttons and imperatives (approve, reply, Re:): they only ever yield `possible`, because seeing them does not mean the person acted. A rule with apps or domains applies only to blocks in that context; with no phrases or cues it fires on the context alone. One id may have several rules. Labels live in src/lib/actionCopy.ts.",
+  "rules": [
+    {
+      "id": "email.compose",
+      "kind": "action",
+      "phrases": [],
+      "cues": [
+        "nuevo mensaje",
+        "redactar",
+        "new message",
+        "compose"
+      ],
+      "apps": [
+        "mail",
+        "outlook",
+        "spark",
+        "superhuman",
+        "thunderbird"
+      ],
+      "domains": [
+        "mail.google.com",
+        "outlook.live.com",
+        "outlook.office.com"
+      ]
+    },
+    {
+      "id": "email.reply",
+      "kind": "action",
+      "phrases": [
+        "responder a todos",
+        "reply all"
+      ],
+      "cues": [
+        "re",
+        "responder",
+        "reply"
+      ],
+      "apps": [
+        "mail",
+        "outlook",
+        "spark",
+        "superhuman",
+        "thunderbird"
+      ],
+      "domains": [
+        "mail.google.com",
+        "outlook.live.com",
+        "outlook.office.com"
+      ]
+    },
+    {
+      "id": "email.sent",
+      "kind": "action",
+      "phrases": [
+        "mensaje enviado",
+        "message sent",
+        "enviado"
+      ],
+      "cues": [],
+      "apps": [
+        "mail",
+        "outlook",
+        "spark",
+        "superhuman",
+        "thunderbird"
+      ],
+      "domains": [
+        "mail.google.com",
+        "outlook.live.com",
+        "outlook.office.com"
+      ]
+    },
+    {
+      "id": "meeting.attend",
+      "kind": "action",
+      "phrases": [],
+      "cues": [],
+      "apps": [
+        "zoom",
+        "microsoft teams",
+        "webex",
+        "facetime"
+      ],
+      "domains": [
+        "meet.google.com",
+        "zoom.us",
+        "teams.microsoft.com"
+      ]
+    },
+    {
+      "id": "chat.message",
+      "kind": "action",
+      "phrases": [],
+      "cues": [],
+      "apps": [
+        "slack",
+        "whatsapp",
+        "telegram",
+        "discord",
+        "messages",
+        "mensajes"
+      ],
+      "domains": [
+        "app.slack.com",
+        "web.whatsapp.com",
+        "web.telegram.org"
+      ]
+    },
+    {
+      "id": "calendar.schedule",
+      "kind": "action",
+      "phrases": [],
+      "cues": [
+        "nuevo evento",
+        "crear evento",
+        "agendar",
+        "new event",
+        "create event",
+        "schedule"
+      ],
+      "apps": [
+        "calendar",
+        "calendario",
+        "outlook",
+        "fantastical",
+        "notion calendar"
+      ],
+      "domains": [
+        "calendar.google.com",
+        "outlook.office.com",
+        "outlook.live.com"
+      ]
+    },
+    {
+      "id": "code.edit",
+      "kind": "action",
+      "phrases": [],
+      "cues": [],
+      "apps": [
+        "code",
+        "cursor",
+        "xcode",
+        "intellij",
+        "webstorm",
+        "pycharm",
+        "zed",
+        "sublime text"
+      ],
+      "domains": []
+    },
+    {
+      "id": "code.commit",
+      "kind": "action",
+      "phrases": [
+        "git commit",
+        "commit changes",
+        "confirmar cambios",
+        "committed"
+      ],
+      "cues": [],
+      "apps": [],
+      "domains": []
+    },
+    {
+      "id": "code.review",
+      "kind": "action",
+      "phrases": [
+        "pull request",
+        "merge request",
+        "review changes",
+        "revisar cambios",
+        "files changed"
+      ],
+      "cues": [],
+      "apps": [],
+      "domains": []
+    },
+    {
+      "id": "doc.write",
+      "kind": "action",
+      "phrases": [],
+      "cues": [],
+      "apps": [
+        "word",
+        "pages",
+        "notion",
+        "obsidian"
+      ],
+      "domains": [
+        "notion.so"
+      ]
+    },
+    {
+      "id": "doc.write",
+      "kind": "action",
+      "phrases": [
+        "google docs",
+        "documentos de google"
+      ],
+      "cues": [],
+      "apps": [],
+      "domains": []
+    },
+    {
+      "id": "sheet.edit",
+      "kind": "action",
+      "phrases": [],
+      "cues": [],
+      "apps": [
+        "excel",
+        "numbers"
+      ],
+      "domains": []
+    },
+    {
+      "id": "sheet.edit",
+      "kind": "action",
+      "phrases": [
+        "google sheets",
+        "hojas de calculo de google"
+      ],
+      "cues": [],
+      "apps": [],
+      "domains": []
+    },
+    {
+      "id": "design.edit",
+      "kind": "action",
+      "phrases": [],
+      "cues": [],
+      "apps": [
+        "figma",
+        "sketch",
+        "photoshop",
+        "illustrator",
+        "canva"
+      ],
+      "domains": [
+        "figma.com",
+        "canva.com"
+      ]
+    },
+    {
+      "id": "invoice.create",
+      "kind": "action",
+      "phrases": [],
+      "cues": [
+        "nueva factura",
+        "crear factura",
+        "emitir factura",
+        "new invoice",
+        "create invoice"
+      ],
+      "apps": [],
+      "domains": []
+    },
+    {
+      "id": "ticket.update",
+      "kind": "action",
+      "phrases": [],
+      "cues": [
+        "nuevo ticket",
+        "crear issue",
+        "new issue",
+        "create issue",
+        "comentar",
+        "add comment"
+      ],
+      "apps": [
+        "linear",
+        "jira"
+      ],
+      "domains": [
+        "linear.app",
+        "atlassian.net",
+        "github.com",
+        "gitlab.com"
+      ]
+    },
+    {
+      "id": "web.search",
+      "kind": "action",
+      "phrases": [
+        "buscar con google",
+        "google search"
+      ],
+      "cues": [],
+      "apps": [],
+      "domains": []
+    },
+    {
+      "id": "decision.approve",
+      "kind": "decision",
+      "phrases": [
+        "aprobado",
+        "aprobada",
+        "approved",
+        "lgtm"
+      ],
+      "cues": [
+        "aprobar",
+        "approve"
+      ],
+      "apps": [],
+      "domains": []
+    },
+    {
+      "id": "decision.reject",
+      "kind": "decision",
+      "phrases": [
+        "rechazado",
+        "rechazada",
+        "rejected",
+        "declined"
+      ],
+      "cues": [
+        "rechazar",
+        "reject",
+        "decline"
+      ],
+      "apps": [],
+      "domains": []
+    },
+    {
+      "id": "decision.merge",
+      "kind": "decision",
+      "phrases": [
+        "merged",
+        "fusionado"
+      ],
+      "cues": [
+        "merge pull request",
+        "fusionar",
+        "squash and merge"
+      ],
+      "apps": [],
+      "domains": []
+    },
+    {
+      "id": "decision.pay",
+      "kind": "decision",
+      "phrases": [
+        "pago confirmado",
+        "payment confirmed",
+        "pago realizado",
+        "payment sent"
+      ],
+      "cues": [
+        "confirmar pago",
+        "pagar ahora",
+        "confirm payment",
+        "pay now",
+        "transferir",
+        "aprobar pago"
+      ],
+      "apps": [],
+      "domains": []
+    },
+    {
+      "id": "decision.sign",
+      "kind": "decision",
+      "phrases": [
+        "firmado",
+        "signed"
+      ],
+      "cues": [
+        "firmar documento",
+        "sign document",
+        "finish signing"
+      ],
+      "apps": [
+        "docusign"
+      ],
+      "domains": [
+        "docusign.net",
+        "app.docusign.com"
+      ]
+    },
+    {
+      "id": "decision.publish",
+      "kind": "decision",
+      "phrases": [
+        "publicado",
+        "published"
+      ],
+      "cues": [
+        "publicar",
+        "publish",
+        "programar publicacion",
+        "schedule post"
+      ],
+      "apps": [],
+      "domains": []
+    },
+    {
+      "id": "decision.assign",
+      "kind": "decision",
+      "phrases": [
+        "asignado a",
+        "assigned to"
+      ],
+      "cues": [
+        "asignar a",
+        "assign to",
+        "reasignar"
+      ],
+      "apps": [],
+      "domains": []
+    },
+    {
+      "id": "decision.close",
+      "kind": "decision",
+      "phrases": [
+        "resuelto",
+        "closed",
+        "resolved"
+      ],
+      "cues": [
+        "cerrar ticket",
+        "marcar como resuelto",
+        "close issue",
+        "mark as resolved"
+      ],
+      "apps": [],
+      "domains": []
+    }
+  ]
+}

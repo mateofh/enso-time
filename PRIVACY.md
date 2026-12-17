@@ -75,6 +75,21 @@ Only sources marked **Allow in approved cloud summaries** enter the deep-context
 of the payload. Window titles are not included by default. Before every manual run, the
 app displays the payload and a conservative maximum cost estimate.
 
+## Actions and decisions
+
+Detecting actions and decisions is optional and off by default. When you turn it on, the
+app looks for actions and decisions in each block of your timeline: for example, a reply
+to an email, an approval, a merged change, or a confirmed payment. It uses only data
+already on this computer: window titles (if title capture is on), connector context, and,
+when kept captures exist, their redacted OCR text. Matching runs on this computer with
+fixed, published rules (`src/lib/actionRules.json`) and captures nothing new. Each
+detection shows the phrase and the source that triggered it. Matches found only in screen
+text, and page names, buttons, or imperative wording in titles (such as "Approve" or
+"Re:"), are marked as possible, because seeing them does not mean you acted. Even
+completed wording such as "approved" describes the state of the item, not who acted. The
+results are not stored separately and are not included in AI payloads. Running this
+analysis in the cloud is listed as an option but cannot be selected yet.
+
 ## Your controls
 
 You can limit operating-system capture permissions, disable or revoke each connector,

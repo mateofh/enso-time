@@ -369,6 +369,18 @@ input:hover, select:hover, textarea:hover { border-color: var(--border-strong); 
 .rule-settings-heading { display: flex; justify-content: space-between; gap: 12px; }
 .rule-settings-heading small { color: var(--text-secondary); font-size: 10px; }
 .danger-text { color: var(--danger); }
+.action-chips { margin: 6px 0 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 4px; }
+.action-chip { padding: 2px 8px; border: 1px solid var(--border); border-radius: 999px; font-size: 11px; color: var(--text-secondary); display: inline-flex; align-items: baseline; gap: 4px; }
+.action-chip.is-decision { color: var(--text); border-color: var(--text-secondary); font-weight: 600; }
+.action-chip.is-possible { border-style: dashed; }
+.action-chip small { color: var(--muted); font-size: 10px; font-weight: 400; }
+.actions-summary { margin-top: 22px; display: grid; gap: 8px; }
+.actions-summary h2 { margin: 0; font-size: 15px; }
+.actions-summary dl { margin: 0; display: grid; gap: 10px; }
+.actions-summary dt { font-size: 12px; font-weight: 600; }
+.actions-summary dd { margin: 2px 0 0; display: flex; justify-content: space-between; gap: 8px; font-size: 12px; color: var(--text-secondary); }
+.actions-summary dd.is-decision { color: var(--text); }
+.actions-summary dd small { color: var(--muted); }
 .screenshot-settings { display: grid; gap: 10px; }
 .screenshot-library { display: grid; gap: 4px; }
 .screenshot-library-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }

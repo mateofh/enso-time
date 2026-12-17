@@ -1276,6 +1276,31 @@ fn screenshot_status(state: &AppState) -> Result<crate::screenshots::ScreenshotS
     )
 }
 
+/// Actions and decisions per block, from data already on this computer.
+#[tauri::command]
+pub fn get_block_actions(
+    state: State<'_, AppState>,
+    from: String,
+    to: String,
+) -> Result<crate::actions::ActionsReportV1, String> {
+    let settings = state.store.settings()?;
+    if !settings.action_analysis.enabled {
+        return Ok(crate::actions::ActionsReportV1::default());
+    }
+    let blocks = timeline_for_review(&state, &from, &to)?;
+    let observations = crate::intelligence::context_observations_between(&state.store, &from, &to)?;
+    let kept = crate::screenshots::list(&crate::screenshots::directory(&state.app_data_dir))?;
+    let captures: Vec<crate::actions::CaptureText<'_>> = kept
+        .iter()
+        .map(|shot| crate::actions::CaptureText {
+            captured_at: &shot.captured_at,
+            app: &shot.app,
+            text: &shot.ocr_text,
+        })
+        .collect();
+    Ok(crate::actions::infer(&blocks, &observations, &captures))
+}
+
 #[tauri::command]
 pub fn get_screenshot_status(
     state: State<'_, AppState>,

@@ -173,6 +173,7 @@ export interface SettingsV1 {
   appRules: AppRule[];
   deepCapture: DeepCaptureSettingsV2;
   ai: AiSettingsV2;
+  actionAnalysis: ActionAnalysisSettingsV1;
 }
 
 export interface TrackingStatus {
@@ -575,6 +576,53 @@ export interface ConnectorClientV1 {
   createdAt: string;
   lastSeenAt?: string;
   revokedAt?: string;
+}
+
+export interface ActionAnalysisSettingsV1 {
+  enabled: boolean;
+  /** `cloud` is modelled only: the backend refuses it until it exists. */
+  location: "local" | "cloud";
+}
+
+export type ActionKind = "action" | "decision";
+export type ActionConfidence = "observed" | "possible";
+export type ActionSource = "context" | "title" | "browser" | "editor" | "shell" | "screen-terms" | "screen-text";
+
+export interface DetectedActionV1 {
+  ruleId: string;
+  kind: ActionKind;
+  confidence: ActionConfidence;
+  source: ActionSource;
+  evidence: string;
+}
+
+export interface BlockActionsV1 {
+  blockId: string;
+  app: string;
+  actions: DetectedActionV1[];
+}
+
+export interface ActionCountV1 {
+  ruleId: string;
+  kind: ActionKind;
+  blocks: number;
+  /** Blocks where the detection was `observed`, not only `possible`. */
+  observedBlocks: number;
+}
+
+export interface AppActionsV1 {
+  app: string;
+  actions: ActionCountV1[];
+}
+
+export interface ActionsReportV1 {
+  enabled: boolean;
+  blocks: BlockActionsV1[];
+  apps: AppActionsV1[];
+  /** Observed only; `possible` detections are counted apart. */
+  actionCount: number;
+  decisionCount: number;
+  possibleCount: number;
 }
 
 export type ScreenshotStorageMode = "memory" | "local" | "cloud";

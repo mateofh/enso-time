@@ -423,6 +423,30 @@ pub fn validate_rule_category(value: &str) -> Result<(), String> {
     Ok(())
 }
 
+/// Detection of actions and decisions per block (phase 3). Off by default.
+/// `location` is `local`; `cloud` is modelled but refused until it exists.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ActionAnalysisSettingsV1 {
+    #[serde(default)]
+    pub enabled: bool,
+    #[serde(default = "default_action_analysis_location")]
+    pub location: String,
+}
+
+fn default_action_analysis_location() -> String {
+    "local".into()
+}
+
+impl Default for ActionAnalysisSettingsV1 {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            location: default_action_analysis_location(),
+        }
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SettingsV1 {
@@ -444,6 +468,8 @@ pub struct SettingsV1 {
     pub deep_capture: DeepCaptureSettingsV2,
     #[serde(default)]
     pub ai: AiSettingsV2,
+    #[serde(default)]
+    pub action_analysis: ActionAnalysisSettingsV1,
 }
 
 impl Default for SettingsV1 {
@@ -469,6 +495,7 @@ impl Default for SettingsV1 {
             app_rules: vec![],
             deep_capture: DeepCaptureSettingsV2::default(),
             ai: AiSettingsV2::default(),
+            action_analysis: ActionAnalysisSettingsV1::default(),
         }
     }
 }
@@ -533,6 +560,13 @@ impl SettingsV1 {
         }
         if self.deep_capture.screenshot_storage == "cloud" {
             return Err("El destino en la nube para capturas todavía no está disponible".into());
+        }
+        match self.action_analysis.location.as_str() {
+            "local" => {}
+            "cloud" => {
+                return Err("El análisis de acciones en la nube todavía no está disponible".into())
+            }
+            _ => return Err("El lugar de análisis de acciones no es válido".into()),
         }
         if !SCREENSHOT_RETENTION_DAYS.contains(&self.deep_capture.screenshot_retention_days) {
             return Err("La retención de capturas debe ser 1, 3, 7, 14 o 30 días".into());
