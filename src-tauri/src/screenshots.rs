@@ -33,6 +33,9 @@ pub struct ScreenshotStatusV1 {
     pub mode: String,
     pub enabled: bool,
     pub paused: bool,
+    /// macOS Screen Recording permission: `granted`, `required` or `unsupported`.
+    /// Without `granted` nothing is captured, whatever the settings say.
+    pub permission: String,
     pub retention_days: u16,
     pub count: usize,
     pub total_bytes: u64,
@@ -189,12 +192,14 @@ pub fn status(
     dir: &Path,
     settings: &crate::models::SettingsV1,
     paused: bool,
+    permission: &str,
 ) -> Result<ScreenshotStatusV1, String> {
     let screenshots = list(dir)?;
     Ok(ScreenshotStatusV1 {
         mode: settings.deep_capture.screenshot_storage.clone(),
         enabled: settings.deep_capture.screenshots.enabled,
         paused,
+        permission: permission.to_string(),
         retention_days: settings.deep_capture.screenshot_retention_days,
         count: screenshots.len(),
         total_bytes: screenshots.iter().map(|screenshot| screenshot.bytes).sum(),
@@ -328,10 +333,11 @@ mod tests {
         settings.deep_capture.screenshots.enabled = true;
         settings.deep_capture.screenshot_storage = "local".into();
 
-        let status = status(&dir, &settings, true).unwrap();
+        let status = status(&dir, &settings, true, "required").unwrap();
 
         assert_eq!(status.mode, "local");
         assert!(status.enabled && status.paused);
+        assert_eq!(status.permission, "required");
         assert_eq!(
             (status.count, status.total_bytes, status.retention_days),
             (1, 3, 7)
