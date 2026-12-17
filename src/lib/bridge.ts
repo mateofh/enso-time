@@ -70,6 +70,8 @@ interface WebState {
   /** Browser preview stand-ins for captures kept on disk by the desktop app. */
   screenshots?: ScreenshotV1[];
   screenshotCapturePaused?: boolean;
+  /** Preview stand-in for the macOS Screen Recording permission; defaults to granted. */
+  screenCapturePermission?: string;
   captureGapNoticeSeenUntil?: string;
 }
 
@@ -238,6 +240,7 @@ function webScreenshotStatus(state: WebState): ScreenshotStatusV1 {
     // Mirrors `effective_settings`: release builds never capture the screen.
     enabled: Boolean(state.experimentalIntelligence) && deep.screenshots.enabled,
     paused: state.screenshotCapturePaused ?? false,
+    permission: state.screenCapturePermission ?? "granted",
     retentionDays: deep.screenshotRetentionDays,
     count: shots.length,
     totalBytes: shots.reduce((total, shot) => total + shot.bytes, 0),

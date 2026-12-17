@@ -391,13 +391,18 @@ input:hover, select:hover, textarea:hover { border-color: var(--border-strong); 
 .screenshot-library-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
 .screenshot-library-head .field-group-title { margin: 0; }
 .screenshot-library-head small { color: var(--muted); font-size: 11px; flex: 1; }
-.screenshot-confirm, .screenshot-actions { display: inline-flex; gap: 4px; }
+.screenshot-settings label { display: grid; gap: 8px; color: var(--text-secondary); font-size: 12px; }
+.screenshot-settings select { text-overflow: ellipsis; }
+.screenshot-confirm, .screenshot-actions { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; }
+.screenshot-library .text-button, .screenshot-indicator .text-button { min-height: 32px; padding: 0 4px; font-size: 12px; font-weight: 500; white-space: nowrap; }
+.screenshot-library .danger-text { color: var(--danger); }
 .screenshot-preview { margin: 8px 0 12px; display: grid; gap: 8px; }
 .screenshot-preview img { width: 100%; height: auto; border: 1px solid var(--border); border-radius: 6px; }
 .screenshot-preview pre { margin: 6px 0 0; max-height: 220px; overflow: auto; white-space: pre-wrap; font-size: 11px; color: var(--text-secondary); }
 .screenshot-indicator { margin-bottom: 16px; padding: 4px 4px 4px 12px; border: 1px solid var(--border); border-radius: 8px; display: flex; align-items: center; gap: 8px; color: var(--text); font-size: 12px; }
 .screenshot-indicator > span { flex: 1; }
 .screenshot-indicator.is-paused { color: var(--text-secondary); }
+.screenshot-indicator.is-blocked { border-color: color-mix(in srgb, var(--danger) 45%, var(--border)); color: var(--danger); }
 .settings-fields > div > label { display: grid; gap: 8px; color: var(--text-secondary); font-size: 12px; }
 .field-group-title { margin: 0 0 4px; font-size: 12px; font-weight: 600; color: var(--text); }
 .field-group-help { margin: 0 0 12px; color: var(--text-secondary); font-size: 11px; line-height: 1.45; }

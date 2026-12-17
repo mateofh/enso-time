@@ -1295,6 +1295,7 @@ fn screenshot_status(state: &AppState) -> Result<crate::screenshots::ScreenshotS
         &crate::screenshots::directory(&state.app_data_dir),
         &settings,
         screenshot_capture_paused(&state.store)?,
+        crate::screen_ocr::permission(),
     )
 }
 

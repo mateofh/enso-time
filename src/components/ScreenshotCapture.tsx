@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Camera, Pause, Play, Trash2 } from "lucide-react";
+import { Camera, CameraOff, Pause, Play, Trash2 } from "lucide-react";
 import { bridge } from "../lib/bridge";
 import { formatTime } from "../lib/i18n";
 import { formatBytes, screenshotCopy } from "../lib/screenshotCopy";
@@ -14,6 +14,8 @@ import type {
 
 const MODES: ScreenshotStorageMode[] = ["memory", "local", "cloud"];
 const RETENTION_OPTIONS: ScreenshotRetentionDays[] = [1, 3, 7, 14, 30];
+/** New captures land in the background (every 5 min at most), so the views re-read on this beat. */
+export const SCREENSHOT_REFRESH_MS = 30_000;
 
 function errorText(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
@@ -52,7 +54,11 @@ function ScreenshotLibrary({ locale, refreshKey }: { locale: Locale; refreshKey:
   async function refresh() {
     try { setShots(await bridge.listScreenshots()); } catch (caught) { setError(errorText(caught)); }
   }
-  useEffect(() => { void refresh(); }, [refreshKey]);
+  useEffect(() => {
+    void refresh();
+    const timer = window.setInterval(() => { void refresh(); }, SCREENSHOT_REFRESH_MS);
+    return () => window.clearInterval(timer);
+  }, [refreshKey]);
 
   async function toggle(shot: ScreenshotV1) {
     if (openId === shot.id) { setOpenId(undefined); setPreview(undefined); return; }
@@ -112,27 +118,44 @@ export function ScreenshotIndicator({ settings, experimental }: { settings: Sett
   useEffect(() => {
     if (!enabledInSettings) { setStatus(undefined); return; }
     let cancelled = false;
-    bridge.getScreenshotStatus()
+    const load = () => bridge.getScreenshotStatus()
       .then((next) => { if (!cancelled) setStatus(next); })
       .catch((caught) => console.error("Screenshot status unavailable", caught));
-    return () => { cancelled = true; };
+    void load();
+    // Re-read so a permission granted or revoked in System Settings shows up without a restart.
+    const timer = window.setInterval(() => { void load(); }, SCREENSHOT_REFRESH_MS);
+    return () => { cancelled = true; window.clearInterval(timer); };
   }, [enabledInSettings, settings.deepCapture.screenshotStorage]);
 
   if (!enabledInSettings || !status?.enabled) return null;
-  const label = status.paused ? copy.indicatorPaused : status.mode === "local" ? copy.indicatorLocal : copy.indicatorMemory;
+  const blocked = status.permission !== "granted";
 
-  async function toggle() {
-    if (!status) return;
+  async function run(action: () => Promise<ScreenshotStatusV1>, failure: string) {
     setBusy(true);
-    try { setStatus(await bridge.setScreenshotCapturePaused(!status.paused)); }
-    catch (caught) { console.error("Could not change screenshot pause", caught); }
+    try { setStatus(await action()); }
+    catch (caught) { console.error(failure, caught); }
     finally { setBusy(false); }
   }
+  const togglePause = () => run(() => bridge.setScreenshotCapturePaused(!status.paused), "Could not change screenshot pause");
+  const authorize = () => run(async () => {
+    await bridge.requestScreenOcrPermission();
+    return bridge.getScreenshotStatus();
+  }, "Could not request screen recording permission");
 
+  if (blocked) {
+    const label = status.permission === "required" ? copy.indicatorNoPermission : copy.indicatorUnsupported;
+    return <div className="screenshot-indicator is-blocked" role="status">
+      <CameraOff size={15} aria-hidden="true" />
+      <span>{label}</span>
+      {status.permission === "required" && <button type="button" className="text-button" disabled={busy} onClick={() => void authorize()}>{copy.authorize}</button>}
+    </div>;
+  }
+
+  const label = status.paused ? copy.indicatorPaused : status.mode === "local" ? copy.indicatorLocal : copy.indicatorMemory;
   return <div className={`screenshot-indicator${status.paused ? " is-paused" : ""}`} role="status">
     <Camera size={15} aria-hidden="true" />
     <span>{label}</span>
-    <button type="button" className="text-button" disabled={busy} onClick={() => void toggle()}>
+    <button type="button" className="text-button" disabled={busy} onClick={() => void togglePause()}>
       {status.paused ? <Play size={14} aria-hidden="true" /> : <Pause size={14} aria-hidden="true" />}
       {status.paused ? copy.resume : copy.pause}
     </button>

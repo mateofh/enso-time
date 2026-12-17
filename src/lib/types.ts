@@ -683,6 +683,8 @@ export interface ScreenshotStatusV1 {
   mode: ScreenshotStorageMode;
   enabled: boolean;
   paused: boolean;
+  /** Screen Recording permission. Nothing is captured unless it is `granted`. */
+  permission: "granted" | "required" | "unsupported" | string;
   retentionDays: number;
   count: number;
   totalBytes: number;

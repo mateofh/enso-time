@@ -50,6 +50,7 @@ interface SeedOverrides {
   experimentalIntelligence?: boolean;
   deepCapture?: Record<string, unknown>;
   screenshots?: unknown[];
+  screenCapturePermission?: string;
 }
 
 async function seedBridge(page: Page, overrides: SeedOverrides = {}) {
@@ -70,6 +71,7 @@ async function seedBridge(page: Page, overrides: SeedOverrides = {}) {
       captureIssue: overrides.captureIssue,
       experimentalIntelligence: overrides.experimentalIntelligence,
       screenshots: overrides.screenshots,
+      screenCapturePermission: overrides.screenCapturePermission,
     },
   });
 }
@@ -560,6 +562,41 @@ const keptScreenshots = [
   { id: "00000000-0000-4000-8000-000000000001", capturedAt: "2026-08-21T15:00:00.000Z", app: "Editor de rutas", ocrText: "Plan semanal [REDACTED]", bytes: 180_000 },
   { id: "00000000-0000-4000-8000-000000000002", capturedAt: "2026-08-21T14:45:00.000Z", app: "Hoja de cálculo", ocrText: "", bytes: 120_000 },
 ];
+
+test("says captures are stopped while the screen recording permission is missing", async ({ page, browserErrors: _browserErrors }) => {
+  await seedBridge(page, {
+    experimentalIntelligence: true,
+    deepCapture: { screenshots: { enabled: true, cloudAllowed: false }, screenshotStorage: "local" },
+    screenCapturePermission: "required",
+  });
+  await page.goto("/");
+
+  const indicator = page.locator(".screenshot-indicator");
+  await expect(indicator).toContainText("Capturas detenidas · falta el permiso de grabación de pantalla de macOS");
+  await expect(indicator).not.toContainText("activas");
+  await expect(indicator.getByRole("button", { name: "Pausar capturas" })).toHaveCount(0);
+  await expect(indicator.getByRole("button", { name: "Autorizar grabación de pantalla" })).toBeVisible();
+});
+
+test("shows a capture that lands while Settings is open without leaving the page", async ({ page, browserErrors: _browserErrors }) => {
+  await page.clock.install();
+  await seedBridge(page, {
+    experimentalIntelligence: true,
+    deepCapture: { screenshots: { enabled: true, cloudAllowed: false }, screenshotStorage: "local" },
+    screenshots: [],
+  });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Configuración" }).click();
+  const library = page.locator(".screenshot-library");
+  await expect(library).toContainText("No hay capturas guardadas.");
+
+  await page.evaluate(({ key, shot }) => {
+    const state = JSON.parse(localStorage.getItem(key) ?? "{}");
+    localStorage.setItem(key, JSON.stringify({ ...state, screenshots: [shot] }));
+  }, { key: STORAGE_KEY, shot: keptScreenshots[0] });
+  await page.clock.runFor(30_000);
+  await expect(library).toContainText("1 captura");
+});
 
 test("keeps screen captures locally with a visible pause and lets the person review and delete them", async ({ page, browserErrors: _browserErrors }) => {
   await seedBridge(page, {

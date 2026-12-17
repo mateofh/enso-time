@@ -28,8 +28,11 @@ const es = {
   indicatorLocal: "Capturas de pantalla activas · se guardan en este equipo",
   indicatorMemory: "Capturas de pantalla activas · solo se lee el texto",
   indicatorPaused: "Capturas de pantalla en pausa",
+  indicatorNoPermission: "Capturas detenidas · falta el permiso de grabación de pantalla de macOS",
+  indicatorUnsupported: "Capturas detenidas · este sistema no permite capturar la pantalla",
   pause: "Pausar capturas",
   resume: "Reanudar capturas",
+  authorize: "Autorizar grabación de pantalla",
 };
 
 type ScreenshotCopy = typeof es;
@@ -62,8 +65,11 @@ const en: ScreenshotCopy = {
   indicatorLocal: "Screen captures on · kept on this computer",
   indicatorMemory: "Screen captures on · text read only",
   indicatorPaused: "Screen captures paused",
+  indicatorNoPermission: "Captures stopped · macOS Screen Recording permission is missing",
+  indicatorUnsupported: "Captures stopped · this system can't capture the screen",
   pause: "Pause captures",
   resume: "Resume captures",
+  authorize: "Allow screen recording",
 };
 
 export function screenshotCopy(locale: Locale): ScreenshotCopy {
