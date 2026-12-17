@@ -39,6 +39,8 @@ import type {
   EvaluationReportV1,
   OpenRouterModelV1,
   ScreenOcrStatusV1,
+  ScreenshotStatusV1,
+  ScreenshotV1,
 } from "./types";
 
 const STORAGE_KEY = "enso-time-web-state-v1";
@@ -61,6 +63,9 @@ interface WebState {
   aiConsentFingerprint?: string;
   hasOpenRouterKey?: boolean;
   connectors?: ConnectorClientV1[];
+  /** Browser preview stand-ins for captures kept on disk by the desktop app. */
+  screenshots?: ScreenshotV1[];
+  screenshotCapturePaused?: boolean;
   captureGapNoticeSeenUntil?: string;
 }
 
@@ -214,6 +219,20 @@ function enrichPreviewDiagnostic(diagnostic: DiagnosticV1, state: WebState): Dia
   const candidateId = diagnostic.candidates[0]?.id;
   const intake = (state.workflowIntakes ?? []).find((item) => item.candidateId === candidateId);
   return { ...diagnostic, prompt: buildPrompt(diagnostic.candidates[0], state.settings.role, state.settings.goals, diagnostic.daysObserved, state.settings.locale, intake) };
+}
+
+function webScreenshotStatus(state: WebState): ScreenshotStatusV1 {
+  const shots = state.screenshots ?? [];
+  const deep = state.settings.deepCapture;
+  return {
+    mode: deep.screenshotStorage,
+    // Mirrors `effective_settings`: release builds never capture the screen.
+    enabled: Boolean(state.experimentalIntelligence) && deep.screenshots.enabled,
+    paused: state.screenshotCapturePaused ?? false,
+    retentionDays: deep.screenshotRetentionDays,
+    count: shots.length,
+    totalBytes: shots.reduce((total, shot) => total + shot.bytes, 0),
+  };
 }
 
 export const bridge = {
@@ -541,6 +560,47 @@ export const bridge = {
 
   async requestScreenOcrPermission(): Promise<ScreenOcrStatusV1> {
     return isTauri() ? invoke("request_screen_ocr_permission") : { supported: false, permission: "unsupported" };
+  },
+
+  async getScreenshotStatus(): Promise<ScreenshotStatusV1> {
+    if (isTauri()) return invoke("get_screenshot_status");
+    return webScreenshotStatus(loadWebState());
+  },
+
+  async setScreenshotCapturePaused(paused: boolean): Promise<ScreenshotStatusV1> {
+    if (isTauri()) return invoke("set_screenshot_capture_paused", { paused });
+    const state = { ...loadWebState(), screenshotCapturePaused: paused };
+    saveWebState(state);
+    return webScreenshotStatus(state);
+  },
+
+  async listScreenshots(): Promise<ScreenshotV1[]> {
+    return isTauri() ? invoke("list_screenshots") : loadWebState().screenshots ?? [];
+  },
+
+  /** Returns a URL for an <img>. Revoke it with `URL.revokeObjectURL` when done. */
+  async readScreenshot(id: string): Promise<string> {
+    if (isTauri()) {
+      const bytes = await invoke<ArrayBuffer>("read_screenshot", { id });
+      return URL.createObjectURL(new Blob([bytes], { type: "image/jpeg" }));
+    }
+    const shot = (loadWebState().screenshots ?? []).find((item) => item.id === id);
+    if (!shot) throw new Error("La captura no existe");
+    return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="640" height="400"><rect width="640" height="400" fill="#1d2026"/><text x="32" y="64" fill="#e8e4da" font-family="sans-serif" font-size="24">${shot.app}</text></svg>`)}`;
+  },
+
+  async deleteScreenshot(id: string): Promise<void> {
+    if (isTauri()) return invoke("delete_screenshot", { id });
+    const state = loadWebState();
+    saveWebState({ ...state, screenshots: (state.screenshots ?? []).filter((item) => item.id !== id) });
+  },
+
+  async deleteAllScreenshots(): Promise<number> {
+    if (isTauri()) return invoke("delete_all_screenshots");
+    const state = loadWebState();
+    const count = state.screenshots?.length ?? 0;
+    saveWebState({ ...state, screenshots: [] });
+    return count;
   },
 
   async listWorkflowIntakes(): Promise<WorkflowIntakeV1[]> {

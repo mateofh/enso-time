@@ -1267,6 +1267,62 @@ pub fn request_screen_ocr_permission(
     get_screen_ocr_status(state)
 }
 
+fn screenshot_status(state: &AppState) -> Result<crate::screenshots::ScreenshotStatusV1, String> {
+    let settings = crate::features::effective_settings(state.store.settings()?);
+    crate::screenshots::status(
+        &crate::screenshots::directory(&state.app_data_dir),
+        &settings,
+        screenshot_capture_paused(&state.store)?,
+    )
+}
+
+#[tauri::command]
+pub fn get_screenshot_status(
+    state: State<'_, AppState>,
+) -> Result<crate::screenshots::ScreenshotStatusV1, String> {
+    screenshot_status(&state)
+}
+
+#[tauri::command]
+pub fn set_screenshot_capture_paused(
+    state: State<'_, AppState>,
+    paused: bool,
+) -> Result<crate::screenshots::ScreenshotStatusV1, String> {
+    state.store.set_value(
+        crate::screenshots::PAUSED_KEY,
+        if paused { "1" } else { "" },
+    )?;
+    screenshot_status(&state)
+}
+
+#[tauri::command]
+pub fn list_screenshots(
+    state: State<'_, AppState>,
+) -> Result<Vec<crate::screenshots::ScreenshotV1>, String> {
+    crate::screenshots::list(&crate::screenshots::directory(&state.app_data_dir))
+}
+
+/// Raw JPEG bytes: the webview receives an ArrayBuffer instead of a JSON array.
+#[tauri::command]
+pub fn read_screenshot(
+    state: State<'_, AppState>,
+    id: String,
+) -> Result<tauri::ipc::Response, String> {
+    let bytes =
+        crate::screenshots::read_image(&crate::screenshots::directory(&state.app_data_dir), &id)?;
+    Ok(tauri::ipc::Response::new(bytes))
+}
+
+#[tauri::command]
+pub fn delete_screenshot(state: State<'_, AppState>, id: String) -> Result<(), String> {
+    crate::screenshots::delete(&crate::screenshots::directory(&state.app_data_dir), &id)
+}
+
+#[tauri::command]
+pub fn delete_all_screenshots(state: State<'_, AppState>) -> Result<usize, String> {
+    crate::screenshots::delete_all(&crate::screenshots::directory(&state.app_data_dir))
+}
+
 #[tauri::command]
 pub fn create_connector_pairing(
     state: State<'_, AppState>,
@@ -1774,6 +1830,9 @@ pub fn delete_all_data(
     }
     delete_all_data_inner(&state.store, &state.activity, &state.capture_gate)?;
     state.connector_gateway.clear_pending();
+    crate::screenshots::delete_all(&crate::screenshots::directory(&state.app_data_dir)).map_err(
+        |error| format!("Los datos locales se borraron, pero las capturas guardadas no: {error}"),
+    )?;
     crate::intelligence::delete_openrouter_key().map_err(|error| {
         format!("Los datos locales se borraron, pero la credencial de OpenRouter no: {error}")
     })?;
@@ -2144,6 +2203,11 @@ fn scheduler_tick(
         store.prune_context_and_ai_runs(settings.retention_days)?;
         activity.prune_activity(settings.retention_days)?;
         crate::storage::cleanup_old_projection_backups(app_data_dir)?;
+        crate::screenshots::purge(
+            &crate::screenshots::directory(app_data_dir),
+            Utc::now(),
+            settings.deep_capture.screenshot_retention_days,
+        )?;
         store.set_value("last_retention_prune", &today)?;
     }
     schedule_weekly_ai_if_due(app, store, activity, capture_gate, &settings)?;
@@ -2162,7 +2226,7 @@ fn scheduler_tick(
     if !inside_work_schedule(&settings, Utc::now()) {
         return Ok(());
     }
-    schedule_screen_ocr_if_due(store, capture_gate, &settings)?;
+    schedule_screen_ocr_if_due(store, capture_gate, &settings, app_data_dir)?;
     let (start, end) = completed_interval(Utc::now(), settings.cadence_minutes);
     let rules = store.classification_rules()?;
     let context = crate::intelligence::timeline_context_between(
@@ -2202,17 +2266,27 @@ fn scheduler_tick(
     Ok(())
 }
 
+fn screenshot_capture_paused(store: &LocalStore) -> Result<bool, String> {
+    Ok(store.get_value(crate::screenshots::PAUSED_KEY)?.as_deref() == Some("1"))
+}
+
 fn schedule_screen_ocr_if_due(
     store: &Arc<LocalStore>,
     capture_gate: &Arc<CaptureGate>,
     settings: &SettingsV1,
+    app_data_dir: &std::path::Path,
 ) -> Result<(), String> {
     if !crate::features::EXPERIMENTAL_INTELLIGENCE
         || !settings.deep_capture.screenshots.enabled
         || !crate::screen_ocr::supported()
+        || screenshot_capture_paused(store)?
     {
         return Ok(());
     }
+    // Only `local` keeps the image; `cloud` never validates, and anything else
+    // falls back to the in-memory behaviour.
+    let keep_locally = settings.deep_capture.screenshot_storage == "local";
+    let screenshot_dir = crate::screenshots::directory(app_data_dir);
     if crate::screen_ocr::permission() != "granted" {
         store.set_value(
             "last_screenshot_ocr_error",
@@ -2238,8 +2312,19 @@ fn schedule_screen_ocr_if_due(
         .spawn(move || {
             let result = (|| {
                 let operation = worker_gate.operation()?;
-                let (app, terms) = crate::screen_ocr::recognize_front_screen(&excluded_apps)?;
+                let capture =
+                    crate::screen_ocr::capture_front_screen(&excluded_apps, keep_locally)?;
                 operation.ensure_current()?;
+                if let Some(jpeg) = &capture.jpeg {
+                    crate::screenshots::save(
+                        &screenshot_dir,
+                        Utc::now(),
+                        &capture.app,
+                        &capture.full_text,
+                        jpeg,
+                    )?;
+                }
+                let crate::screen_ocr::ScreenCapture { app, terms, .. } = capture;
                 if terms.is_empty() {
                     return Ok(());
                 }
@@ -2259,9 +2344,10 @@ fn schedule_screen_ocr_if_due(
                     file_type: None,
                     text_excerpt: None,
                     ocr_terms: terms,
-                    // Only normalized terms survive Vision; the screenshot pixels and
-                    // full OCR text are never persisted. Cloud inclusion still requires
-                    // the separate screenshots.cloudAllowed policy.
+                    // Only normalized terms enter the timeline context. Pixels and the
+                    // redacted full text are kept only in `local` mode, in their own
+                    // folder, and never reach a cloud payload. Cloud inclusion of the
+                    // terms still requires the separate screenshots.cloudAllowed policy.
                     sensitivity: "normal".into(),
                     client_id: None,
                     created_at: observed_at.clone(),
