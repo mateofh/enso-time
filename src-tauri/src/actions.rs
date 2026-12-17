@@ -3,8 +3,9 @@
 //! The rules live in `src/lib/actionRules.json`, shared with the browser
 //! preview, so both sides detect exactly the same things. Every detection
 //! names the phrase and the source it came from. Matches found only in screen
-//! text are marked `possible`: a button that is visible was not necessarily
-//! pressed.
+//! text, and every match of a rule's `cues` (page names, buttons, imperatives
+//! such as «Aprobar» or «Re:»), are marked `possible`: seeing them does not
+//! mean the person acted.
 
 use crate::intelligence::ContextObservationV2;
 use crate::models::TimelineBlockV1;
@@ -24,7 +25,11 @@ struct RuleFile {
 struct ActionRule {
     id: String,
     kind: String,
+    /// Completed forms: `observed` when found in a title or connector text.
     phrases: Vec<String>,
+    /// Page names, buttons and imperatives: always `possible`.
+    #[serde(default)]
+    cues: Vec<String>,
     apps: Vec<String>,
     domains: Vec<String>,
 }
@@ -262,11 +267,16 @@ fn detect(
         source: source.into(),
         evidence,
     };
-    if rule.phrases.is_empty() {
+    if rule.phrases.is_empty() && rule.cues.is_empty() {
         return context.map(|evidence| found("observed", "context", evidence));
     }
+    let wording = rule
+        .phrases
+        .iter()
+        .map(|phrase| (phrase, false))
+        .chain(rule.cues.iter().map(|cue| (cue, true)));
     let mut possible = None;
-    for phrase in &rule.phrases {
+    for (phrase, is_cue) in wording {
         let phrase_words = words(phrase);
         for source in sources {
             if source.single_words_only && phrase_words.len() != 1 {
@@ -276,7 +286,7 @@ fn detect(
                 continue;
             }
             let evidence = phrase_words.join(" ");
-            if !source.possible {
+            if !source.possible && !is_cue {
                 return Some(found("observed", source.name, evidence));
             }
             possible.get_or_insert_with(|| found("possible", source.name, evidence));
@@ -456,11 +466,14 @@ mod tests {
                 rule.id
             );
             assert!(
-                !rule.phrases.is_empty() || !rule.apps.is_empty() || !rule.domains.is_empty(),
+                !rule.phrases.is_empty()
+                    || !rule.cues.is_empty()
+                    || !rule.apps.is_empty()
+                    || !rule.domains.is_empty(),
                 "{} can never fire",
                 rule.id
             );
-            for phrase in rule.phrases.iter().chain(&rule.apps) {
+            for phrase in rule.phrases.iter().chain(&rule.cues).chain(&rule.apps) {
                 assert!(!words(phrase).is_empty(), "{} has an empty phrase", rule.id);
             }
         }
@@ -548,6 +561,10 @@ mod tests {
         assert_eq!(
             (actions[0].rule_id.as_str(), actions[0].source.as_str()),
             ("email.reply", "browser")
+        );
+        assert_eq!(
+            actions[0].confidence, "possible",
+            "opening a «Re:» thread is not proof of replying"
         );
     }
 
@@ -684,5 +701,35 @@ mod tests {
         assert!(cloud.validate().unwrap_err().contains("nube"));
         cloud.action_analysis.location = "elsewhere".into();
         assert!(cloud.validate().is_err());
+    }
+
+    #[test]
+    fn page_names_and_buttons_in_titles_are_only_possible() {
+        let report = infer(
+            &[
+                block("page", "Safari", Some("Approve expense report")),
+                block("done", "Safari", Some("Expense report approved")),
+            ],
+            &[],
+            &[],
+        );
+        let page = &report
+            .blocks
+            .iter()
+            .find(|item| item.block_id == "page")
+            .unwrap()
+            .actions[0];
+        assert_eq!(
+            (page.rule_id.as_str(), page.confidence.as_str()),
+            ("decision.approve", "possible")
+        );
+        let done = &report
+            .blocks
+            .iter()
+            .find(|item| item.block_id == "done")
+            .unwrap()
+            .actions[0];
+        assert_eq!(done.confidence, "observed");
+        assert_eq!((report.decision_count, report.possible_count), (1, 1));
     }
 }

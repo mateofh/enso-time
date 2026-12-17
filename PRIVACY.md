@@ -84,7 +84,9 @@ already on this computer: window titles (if title capture is on), connector cont
 when kept captures exist, their redacted OCR text. Matching runs on this computer with
 fixed, published rules (`src/lib/actionRules.json`) and captures nothing new. Each
 detection shows the phrase and the source that triggered it. Matches found only in screen
-text are marked as possible, because a visible button may not have been pressed. The
+text, and page names, buttons, or imperative wording in titles (such as "Approve" or
+"Re:"), are marked as possible, because seeing them does not mean you acted. Even
+completed wording such as "approved" describes the state of the item, not who acted. The
 results are not stored separately and are not included in AI payloads. Running this
 analysis in the cloud is listed as an option but cannot be selected yet.
 

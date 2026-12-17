@@ -26,7 +26,7 @@ describe("action rules mirror", () => {
     const tab: ActionObservation = { source: "browser", observedAt: "2026-03-02T15:05:00Z", domain: "mail.google.com", title: "Re: Ruta norte - Gmail" };
     const other: ActionObservation = { source: "browser", observedAt: "2026-03-02T15:06:00Z", domain: "videos.example.net", title: "Aprobado" };
     const report = inferActions([block("mail", "Google Chrome", undefined, { contextDomain: "mail.google.com" })], [tab, other], []);
-    expect(report.blocks[0]?.actions.map((action) => [action.ruleId, action.source])).toEqual([["email.reply", "browser"]]);
+    expect(report.blocks[0]?.actions.map((action) => [action.ruleId, action.source, action.confidence])).toEqual([["email.reply", "browser", "possible"]]);
   });
 
   it("marks screen text as possible and keeps it to the same app and time", () => {
@@ -52,5 +52,12 @@ describe("action rules mirror", () => {
     expect(report.apps[0]?.app).toBe("Slack");
     expect(report.apps[0]?.actions).toEqual([{ ruleId: "decision.assign", kind: "decision", blocks: 1, observedBlocks: 1 }, { ruleId: "chat.message", kind: "action", blocks: 2, observedBlocks: 2 }]);
     expect(ids(report, "code")).toEqual(["code.edit"]);
+  });
+
+  it("treats page names and buttons in titles as possible only", () => {
+    const report = inferActions([block("page", "Safari", "Approve expense report"), block("done", "Safari", "Expense report approved")], [], []);
+    expect(report.blocks.find((item) => item.blockId === "page")?.actions[0]).toMatchObject({ ruleId: "decision.approve", confidence: "possible" });
+    expect(report.blocks.find((item) => item.blockId === "done")?.actions[0]).toMatchObject({ confidence: "observed" });
+    expect([report.decisionCount, report.possibleCount]).toEqual([1, 1]);
   });
 });

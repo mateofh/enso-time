@@ -17,7 +17,10 @@ import type {
 interface ActionRule {
   id: string;
   kind: ActionKind;
+  /** Completed forms: `observed` when found in a title or connector text. */
   phrases: string[];
+  /** Page names, buttons and imperatives: always `possible`. */
+  cues?: string[];
   apps: string[];
   domains: string[];
 }
@@ -108,15 +111,17 @@ function detect(rule: ActionRule, block: TimelineBlockV1, sources: Source[]): De
   const context = contextEvidence(rule, block);
   if (needsContext && !context) return undefined;
   const found = (confidence: ActionConfidence, source: ActionSource, evidence: string): DetectedActionV1 => ({ ruleId: rule.id, kind: rule.kind, confidence, source, evidence });
-  if (rule.phrases.length === 0) return context ? found("observed", "context", context) : undefined;
+  const cues = rule.cues ?? [];
+  if (rule.phrases.length === 0 && cues.length === 0) return context ? found("observed", "context", context) : undefined;
   let possible: DetectedActionV1 | undefined;
-  for (const phrase of rule.phrases) {
+  const wording = [...rule.phrases.map((phrase) => ({ phrase, isCue: false })), ...cues.map((phrase) => ({ phrase, isCue: true }))];
+  for (const { phrase, isCue } of wording) {
     const phraseWords = words(phrase);
     for (const source of sources) {
       if (source.singleWordsOnly && phraseWords.length !== 1) continue;
       if (!containsSequence(source.words, phraseWords)) continue;
       const evidence = phraseWords.join(" ");
-      if (!source.possible) return found("observed", source.name, evidence);
+      if (!source.possible && !isCue) return found("observed", source.name, evidence);
       possible ??= found("possible", source.name, evidence);
     }
   }
