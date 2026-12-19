@@ -685,6 +685,8 @@ export interface ScreenshotStatusV1 {
   paused: boolean;
   /** Screen Recording permission. Nothing is captured unless it is `granted`. */
   permission: "granted" | "required" | "unsupported" | string;
+  /** Why nothing is captured right now even though captures are on and allowed. */
+  waiting: "none" | "outside-schedule" | "tracking-paused" | string;
   retentionDays: number;
   count: number;
   totalBytes: number;

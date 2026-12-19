@@ -36,6 +36,9 @@ pub struct ScreenshotStatusV1 {
     /// macOS Screen Recording permission: `granted`, `required` or `unsupported`.
     /// Without `granted` nothing is captured, whatever the settings say.
     pub permission: String,
+    /// Why nothing is captured right now even with permission and captures on:
+    /// `none`, `outside-schedule` or `tracking-paused`.
+    pub waiting: String,
     pub retention_days: u16,
     pub count: usize,
     pub total_bytes: u64,
@@ -188,11 +191,24 @@ pub fn purge(dir: &Path, now: DateTime<Utc>, retention_days: u16) -> Result<usiz
     Ok(removed)
 }
 
+/// Mirrors the gates in `scheduler_tick`: a paused tracker or a time outside the
+/// work schedule skips captures even when they are on and allowed.
+pub fn capture_waiting(running: bool, inside_schedule: bool) -> &'static str {
+    if !running {
+        "tracking-paused"
+    } else if !inside_schedule {
+        "outside-schedule"
+    } else {
+        "none"
+    }
+}
+
 pub fn status(
     dir: &Path,
     settings: &crate::models::SettingsV1,
     paused: bool,
     permission: &str,
+    waiting: &str,
 ) -> Result<ScreenshotStatusV1, String> {
     let screenshots = list(dir)?;
     Ok(ScreenshotStatusV1 {
@@ -200,6 +216,7 @@ pub fn status(
         enabled: settings.deep_capture.screenshots.enabled,
         paused,
         permission: permission.to_string(),
+        waiting: waiting.to_string(),
         retention_days: settings.deep_capture.screenshot_retention_days,
         count: screenshots.len(),
         total_bytes: screenshots.iter().map(|screenshot| screenshot.bytes).sum(),
@@ -333,15 +350,24 @@ mod tests {
         settings.deep_capture.screenshots.enabled = true;
         settings.deep_capture.screenshot_storage = "local".into();
 
-        let status = status(&dir, &settings, true, "required").unwrap();
+        let status = status(&dir, &settings, true, "required", "outside-schedule").unwrap();
 
         assert_eq!(status.mode, "local");
         assert!(status.enabled && status.paused);
         assert_eq!(status.permission, "required");
+        assert_eq!(status.waiting, "outside-schedule");
         assert_eq!(
             (status.count, status.total_bytes, status.retention_days),
             (1, 3, 7)
         );
+    }
+
+    #[test]
+    fn capture_waiting_follows_the_scheduler_gates() {
+        assert_eq!(capture_waiting(true, true), "none");
+        assert_eq!(capture_waiting(true, false), "outside-schedule");
+        assert_eq!(capture_waiting(false, true), "tracking-paused");
+        assert_eq!(capture_waiting(false, false), "tracking-paused");
     }
 
     #[test]

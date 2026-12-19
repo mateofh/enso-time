@@ -51,6 +51,7 @@ interface SeedOverrides {
   deepCapture?: Record<string, unknown>;
   screenshots?: unknown[];
   screenCapturePermission?: string;
+  screenshotWaiting?: string;
 }
 
 async function seedBridge(page: Page, overrides: SeedOverrides = {}) {
@@ -72,6 +73,7 @@ async function seedBridge(page: Page, overrides: SeedOverrides = {}) {
       experimentalIntelligence: overrides.experimentalIntelligence,
       screenshots: overrides.screenshots,
       screenCapturePermission: overrides.screenCapturePermission,
+      screenshotWaiting: overrides.screenshotWaiting,
     },
   });
 }
@@ -576,6 +578,20 @@ test("says captures are stopped while the screen recording permission is missing
   await expect(indicator).not.toContainText("activas");
   await expect(indicator.getByRole("button", { name: "Pausar capturas" })).toHaveCount(0);
   await expect(indicator.getByRole("button", { name: "Autorizar grabación de pantalla" })).toBeVisible();
+});
+
+test("says captures are waiting outside the work schedule instead of on", async ({ page, browserErrors: _browserErrors }) => {
+  await seedBridge(page, {
+    experimentalIntelligence: true,
+    deepCapture: { screenshots: { enabled: true, cloudAllowed: false }, screenshotStorage: "local" },
+    screenshotWaiting: "outside-schedule",
+  });
+  await page.goto("/");
+
+  const indicator = page.locator(".screenshot-indicator");
+  await expect(indicator).toContainText(/Capturas en espera · fuera de tu horario \(\d{2}:\d{2}–\d{2}:\d{2}\)/);
+  await expect(indicator).not.toContainText("activas");
+  await expect(indicator.getByRole("button", { name: "Pausar capturas" })).toBeVisible();
 });
 
 test("shows a capture that lands while Settings is open without leaving the page", async ({ page, browserErrors: _browserErrors }) => {

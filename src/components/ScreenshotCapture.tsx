@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Camera, CameraOff, Pause, Play, Trash2 } from "lucide-react";
+import { Camera, CameraOff, Clock, Pause, Play, Trash2 } from "lucide-react";
 import { bridge } from "../lib/bridge";
 import { formatTime } from "../lib/i18n";
 import { formatBytes, screenshotCopy } from "../lib/screenshotCopy";
@@ -151,9 +151,18 @@ export function ScreenshotIndicator({ settings, experimental }: { settings: Sett
     </div>;
   }
 
-  const label = status.paused ? copy.indicatorPaused : status.mode === "local" ? copy.indicatorLocal : copy.indicatorMemory;
-  return <div className={`screenshot-indicator${status.paused ? " is-paused" : ""}`} role="status">
-    <Camera size={15} aria-hidden="true" />
+  // The scheduler skips captures outside the work schedule or while tracking is paused;
+  // saying "on" then would be false.
+  const waiting = !status.paused && status.waiting !== "none";
+  const label = status.paused
+    ? copy.indicatorPaused
+    : status.waiting === "outside-schedule"
+      ? copy.indicatorOutsideSchedule(settings.workSchedule.start, settings.workSchedule.end)
+      : status.waiting === "tracking-paused"
+        ? copy.indicatorTrackingPaused
+        : status.mode === "local" ? copy.indicatorLocal : copy.indicatorMemory;
+  return <div className={`screenshot-indicator${status.paused || waiting ? " is-paused" : ""}`} role="status">
+    {waiting ? <Clock size={15} aria-hidden="true" /> : <Camera size={15} aria-hidden="true" />}
     <span>{label}</span>
     <button type="button" className="text-button" disabled={busy} onClick={() => void togglePause()}>
       {status.paused ? <Play size={14} aria-hidden="true" /> : <Pause size={14} aria-hidden="true" />}

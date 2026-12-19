@@ -122,7 +122,7 @@ describe("preview screenshot capture", () => {
       settings: { locale: "es-419", deepCapture: { screenshots: { enabled: true, cloudAllowed: false }, screenshotStorage: "local" } },
       checkIns: [], experimentalIntelligence: true, screenshots: [shot("a", 1000), shot("b", 500)],
     });
-    expect(await bridge.getScreenshotStatus()).toMatchObject({ enabled: true, mode: "local", paused: false, permission: "granted", count: 2, totalBytes: 1500 });
+    expect(await bridge.getScreenshotStatus()).toMatchObject({ enabled: true, mode: "local", paused: false, permission: "granted", waiting: "none", count: 2, totalBytes: 1500 });
     expect((await bridge.setScreenshotCapturePaused(true)).paused).toBe(true);
     expect((await bridge.getScreenshotStatus()).paused).toBe(true);
     await bridge.deleteScreenshot("a");
