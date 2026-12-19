@@ -1296,6 +1296,10 @@ fn screenshot_status(state: &AppState) -> Result<crate::screenshots::ScreenshotS
         &settings,
         screenshot_capture_paused(&state.store)?,
         crate::screen_ocr::permission(),
+        crate::screenshots::capture_waiting(
+            is_running(&state.store)?,
+            inside_work_schedule(&settings, Utc::now()),
+        ),
     )
 }
 

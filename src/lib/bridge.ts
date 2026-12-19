@@ -72,6 +72,8 @@ interface WebState {
   screenshotCapturePaused?: boolean;
   /** Preview stand-in for the macOS Screen Recording permission; defaults to granted. */
   screenCapturePermission?: string;
+  /** Preview stand-in for the scheduler gates (work schedule, tracking pause); defaults to none. */
+  screenshotWaiting?: string;
   captureGapNoticeSeenUntil?: string;
 }
 
@@ -241,6 +243,7 @@ function webScreenshotStatus(state: WebState): ScreenshotStatusV1 {
     enabled: Boolean(state.experimentalIntelligence) && deep.screenshots.enabled,
     paused: state.screenshotCapturePaused ?? false,
     permission: state.screenCapturePermission ?? "granted",
+    waiting: state.screenshotWaiting ?? "none",
     retentionDays: deep.screenshotRetentionDays,
     count: shots.length,
     totalBytes: shots.reduce((total, shot) => total + shot.bytes, 0),
